@@ -1,0 +1,2268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lecture 12 — Wide-Column Databases</title>
+<style>
+  :root {
+    --srh-orange: #c8390a;
+    --srh-orange-light: #fff0eb;
+    --bg: #f8f9fa;
+    --surface: #ffffff;
+    --surface2: #f1f3f5;
+    --border: #dee2e6;
+    --text: #212529;
+    --muted: #6c757d;
+    --green: #0d7a4e;
+    --green-bg: #e6f4ee;
+    --yellow: #856404;
+    --yellow-bg: #fff8e1;
+    --blue: #1557a0;
+    --blue-bg: #e8f0fb;
+    --purple: #5a3d99;
+    --purple-bg: #f0eaf8;
+    --teal: #0d6b6b;
+    --teal-bg: #e4f5f5;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; scroll-behavior: smooth; }
+
+  /* HERO */
+  .hero { background: linear-gradient(135deg, #fff7f4 0%, #fdeee8 100%); border-bottom: 4px solid var(--srh-orange); padding: 2.5rem 2rem 2rem; text-align: center; }
+  .hero .lecture-num { font-size: 5rem; font-weight: 900; color: var(--srh-orange); line-height: 1; opacity: .15; position: absolute; left: 2rem; top: 1rem; }
+  .hero-inner { position: relative; }
+  .hero h1 { font-size: 2.4rem; color: var(--srh-orange); letter-spacing: -0.5px; }
+  .hero .subtitle { color: var(--muted); margin-top: .4rem; font-size: 1rem; }
+  .badge-row { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+  .badge { background: var(--srh-orange-light); border: 1.5px solid var(--srh-orange); color: var(--srh-orange); border-radius: 20px; padding: .25rem .9rem; font-size: .78rem; font-weight: 700; }
+  .badge.blue { background: var(--blue-bg); border-color: var(--blue); color: var(--blue); }
+  .badge.green { background: var(--green-bg); border-color: var(--green); color: var(--green); }
+  .badge.purple { background: var(--purple-bg); border-color: var(--purple); color: var(--purple); }
+
+  /* LAYOUT */
+  .wrapper { display: flex; max-width: 1400px; margin: 0 auto; }
+  nav.sidebar { width: 240px; min-width: 240px; padding: 1.5rem .9rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--border); }
+  nav.sidebar h3 { font-size: .68rem; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: .7rem; padding-left: .5rem; }
+  nav.sidebar a { display: block; padding: .38rem .6rem; border-radius: 6px; color: var(--muted); text-decoration: none; font-size: .83rem; transition: all .15s; }
+  nav.sidebar a:hover, nav.sidebar a.active { background: var(--srh-orange-light); color: var(--srh-orange); font-weight: 600; }
+  nav.sidebar .nav-section { margin-top: 1rem; }
+  main { flex: 1; padding: 2rem 2.5rem; max-width: 1120px; }
+
+  /* SECTION HEADERS */
+  .section-title { font-size: 1.45rem; color: var(--srh-orange); border-bottom: 2px solid #f0cfc4; padding-bottom: .5rem; margin: 2.8rem 0 1.2rem; display: flex; align-items: center; gap: .5rem; }
+  .section-title .icon { font-size: 1.25rem; }
+  h2.sub-title { font-size: 1.15rem; color: var(--text); margin: 1.8rem 0 .8rem; padding-bottom: .35rem; border-bottom: 1px solid var(--border); }
+
+  /* CARDS */
+  .term-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 1rem; }
+  .term-card { background: var(--surface); border-radius: 10px; border: 1px solid var(--border); border-left: 4px solid var(--srh-orange); padding: 1rem 1.2rem; transition: box-shadow .2s; }
+  .term-card:hover { box-shadow: 0 3px 12px rgba(0,0,0,.09); }
+  .term-card.green  { border-left-color: var(--green);  background: var(--green-bg); }
+  .term-card.blue   { border-left-color: var(--blue);   background: var(--blue-bg); }
+  .term-card.purple { border-left-color: var(--purple); background: var(--purple-bg); }
+  .term-card.teal   { border-left-color: var(--teal);   background: var(--teal-bg); }
+  .term-card.yellow { border-left-color: var(--yellow); background: var(--yellow-bg); }
+  .term-card.red    { border-left-color: var(--red);    background: var(--red-bg); }
+  .term-card .term-name { font-size: 1rem; font-weight: 700; margin-bottom: .3rem; }
+  .term-card .term-tag  { font-size: .68rem; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: .5rem; }
+  .term-card p  { font-size: .87rem; color: #444; }
+  .term-card p code { overflow-wrap: anywhere; word-break: break-word; }
+  .term-card ul { font-size: .85rem; color: #444; padding-left: 1.2rem; margin-top: .4rem; }
+  .term-card li { margin-bottom: .25rem; }
+
+  /* CALLOUTS */
+  .callout { border-radius: 8px; padding: 1rem 1.2rem; margin: 1rem 0; font-size: .88rem; }
+  .callout.tip  { background: var(--green-bg);  border-left: 4px solid var(--green); }
+  .callout.warn { background: var(--yellow-bg); border-left: 4px solid var(--yellow); }
+  .callout.info { background: var(--blue-bg);   border-left: 4px solid var(--blue); }
+  .callout strong { color: var(--text); }
+  .callout p { margin-top: .4rem; color: #444; }
+
+  /* COMPARE TABLE */
+  .compare-wrapper { overflow-x: auto; margin: 1rem 0; border-radius: 10px; border: 1px solid var(--border); }
+  table.compare { width: 100%; border-collapse: collapse; font-size: .87rem; }
+  table.compare th { padding: .9rem 1rem; text-align: left; background: #fff4f0; color: var(--srh-orange); border-bottom: 2px solid #f0cfc4; font-weight: 700; }
+  table.compare td { padding: .75rem 1rem; border-bottom: 1px solid var(--border); color: #333; vertical-align: top; }
+  table.compare tr:last-child td { border-bottom: none; }
+  table.compare tr:nth-child(even) td { background: #fafafa; }
+  table.compare .win  { color: var(--green); font-weight: 600; }
+  table.compare .lose { color: var(--red); }
+  table.compare .dim  { color: var(--muted); font-style: italic; }
+
+  /* CODE BLOCKS */
+  .code-block { background: #1e1e2e; border-radius: 10px; padding: 1.2rem 1.4rem; margin: 1rem 0; font-family: 'Consolas','Courier New',monospace; font-size: .82rem; line-height: 1.75; overflow-x: auto; color: #cdd6f4; }
+  .code-block .cb-label { display: inline-block; background: rgba(255,255,255,.08); color: #a6e3a1; font-size: .68rem; letter-spacing: 1px; border-radius: 4px; padding: .12rem .55rem; margin-bottom: .7rem; font-weight: 600; }
+  .code-block .kw  { color: #cba6f7; }
+  .code-block .str { color: #a6e3a1; }
+  .code-block .fn  { color: #89b4fa; }
+  .code-block .cm  { color: #6c7086; font-style: italic; }
+  .code-block .cls { color: #f9e2af; }
+  .code-block .num { color: #fab387; }
+  .code-block .op  { color: #89dceb; }
+
+  /* DIAGRAM CONTAINER */
+  .diagram-container { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.6rem 1.8rem; margin: 1rem 0; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .diagram-container h3 { font-size: 1.1rem; color: var(--text); margin-bottom: 1.2rem; display: flex; align-items: center; gap: .5rem; }
+  .diagram-container h3 .diag-badge { background: var(--srh-orange); color: #fff; font-size: .7rem; border-radius: 5px; padding: .15rem .6rem; font-weight: 700; }
+
+  /* INTERACTIVE BUTTONS */
+  .diag-controls { display: flex; gap: .6rem; align-items: center; margin-top: 1rem; flex-wrap: wrap; }
+  .diag-btn { padding: .4rem 1rem; border-radius: 6px; border: 1.5px solid var(--srh-orange); background: var(--srh-orange); color: #fff; font-size: .82rem; font-weight: 600; cursor: pointer; transition: all .15s; }
+  .diag-btn:hover { background: #a82d08; border-color: #a82d08; }
+  .diag-btn.sec { background: #fff; color: var(--srh-orange); }
+  .diag-btn.sec:hover { background: var(--srh-orange-light); }
+  .step-progress { display: flex; gap: .3rem; margin: .8rem 0 .4rem; }
+  .step-ps { height: 5px; flex: 1; background: var(--border); border-radius: 4px; transition: background .3s; }
+  .step-ps.done { background: #0d7a4e; }
+  .step-ps.active { background: var(--srh-orange); }
+  .step-info { background: var(--surface2); border-radius: 9px; padding: .9rem 1.1rem; margin-top: .8rem; font-size: .88rem; color: #333; border-left: 4px solid var(--srh-orange); min-height: 62px; }
+  .step-info .si-label { font-size: .68rem; letter-spacing: 1.5px; text-transform: uppercase; color: var(--srh-orange); font-weight: 700; margin-bottom: .35rem; }
+  .step-el { transition: box-shadow .3s, opacity .3s; }
+  .step-el.s-active { box-shadow: 0 0 0 3px var(--srh-orange) !important; }
+  .step-el.s-dim { opacity: .28; }
+
+  /* ARCH FLOW */
+  .arch-flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; padding: .5rem 0 1rem; }
+  .arch-node { background: var(--surface2); border-radius: 8px; padding: .8rem .9rem; min-width: 120px; text-align: center; font-size: .78rem; border: 1px solid var(--border); flex-shrink: 0; }
+  .arch-node .node-title { font-weight: 700; color: var(--text); margin-bottom: .3rem; font-size: .83rem; }
+  .arch-node .node-items { color: var(--muted); font-size: .73rem; line-height: 1.5; }
+  .arch-arrow { display: flex; align-items: center; color: var(--srh-orange); font-size: 1.3rem; padding: 0 .4rem; flex-shrink: 0; }
+
+  /* FOOTER */
+  footer { text-align: center; padding: 1.5rem; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--border); background: var(--surface); margin-top: 2rem; }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 4px; }
+
+  /* LAB STYLES */
+  .phase-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.6rem 1.8rem; margin-bottom: 1.8rem; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .phase-header { display: flex; align-items: center; gap: .9rem; margin-bottom: 1rem; }
+  .phase-num { width: 38px; height: 38px; border-radius: 50%; background: var(--srh-orange); color: #fff; font-weight: 800; font-size: 1rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .phase-num.blue   { background: var(--blue); }
+  .phase-num.green  { background: var(--green); }
+  .phase-num.purple { background: var(--purple); }
+  .phase-title { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+  .phase-subtitle { font-size: .8rem; color: var(--muted); margin-top: .15rem; }
+  .phase-steps { counter-reset: pstep; list-style: none; padding: 0; margin: .8rem 0; }
+  .phase-steps li { counter-increment: pstep; display: flex; gap: .8rem; align-items: flex-start; margin-bottom: .9rem; font-size: .88rem; color: #333; }
+  .phase-steps li::before { content: counter(pstep); min-width: 24px; height: 24px; border-radius: 50%; background: var(--srh-orange-light); color: var(--srh-orange); border: 1.5px solid var(--srh-orange); font-weight: 700; font-size: .75rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: .1rem; }
+  .checklist { list-style: none; padding: 0; margin: .6rem 0; }
+  .checklist li { display: flex; align-items: flex-start; gap: .6rem; font-size: .88rem; color: #333; padding: .3rem 0; border-bottom: 1px solid var(--border); }
+  .checklist li:last-child { border-bottom: none; }
+  .checklist li::before { content: '☐'; font-size: 1rem; color: var(--srh-orange); flex-shrink: 0; line-height: 1.4; }
+  .expected-box { background: var(--green-bg); border-left: 4px solid var(--green); border-radius: 8px; padding: .9rem 1.2rem; margin: .8rem 0; font-size: .87rem; }
+  .expected-box .eb-label { font-size: .68rem; letter-spacing: 1px; text-transform: uppercase; color: var(--green); font-weight: 700; margin-bottom: .35rem; }
+  .phase-divider { display: flex; align-items: center; gap: .8rem; margin: 1.5rem 0; color: var(--srh-orange); font-size: .78rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .phase-divider::before, .phase-divider::after { content: ''; flex: 1; height: 1px; background: #f0cfc4; }
+
+  /* SVG DIAGRAMS */
+  svg text { font-family: 'Segoe UI', system-ui, sans-serif; }
+  .ring-node { cursor: pointer; transition: all .2s; }
+  .ring-node:hover circle { stroke-width: 3; }
+
+  /* SECTION DIVIDER (between lectures) */
+  .lecture-divider { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: #fff; padding: 2.5rem 2.5rem 2rem; margin: 3rem -2.5rem 2rem; border-radius: 12px; }
+  .lecture-divider .ld-num { font-size: 5rem; font-weight: 900; opacity: .15; line-height: 1; }
+  .lecture-divider h2 { font-size: 1.9rem; margin-top: .3rem; }
+  .lecture-divider p { color: rgba(255,255,255,.65); margin-top: .5rem; font-size: .95rem; }
+
+  /* DB TYPE TAG */
+  .db-tag { display: inline-block; border-radius: 20px; padding: .18rem .7rem; font-size: .72rem; font-weight: 700; letter-spacing: .5px; margin-right: .3rem; }
+  .db-tag.kv     { background: #e8f0fb; color: #1557a0; border: 1px solid #1557a0; }
+  .db-tag.col    { background: #e4f5f5; color: #0d6b6b; border: 1px solid #0d6b6b; }
+  .db-tag.graph  { background: #f0eaf8; color: #5a3d99; border: 1px solid #5a3d99; }
+  .db-tag.doc    { background: #fff8e1; color: #856404; border: 1px solid #856404; }
+
+  /* PARTITION DEMO */
+  .partition-demo { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+  .partition-box { border: 2px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .partition-box .pb-header { background: var(--surface2); padding: .5rem 1rem; font-size: .8rem; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .partition-box table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  .partition-box td { padding: .3rem .8rem; border-bottom: 1px solid var(--border); }
+  .partition-box td:first-child { font-weight: 700; color: var(--srh-orange); }
+  .pk-highlight { background: #fff0eb; }
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-inner">
+    <div style="font-size:.8rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:.5rem">SRH Hochschule Heidelberg · Data Engineering 1</div>
+    <h1>Wide-Column Databases</h1>
+    <p class="subtitle">Lecture 12 · NoSQL Storage Engines, Redis, HBase, Cassandra &amp; Graph Databases</p>
+    <div class="badge-row">
+      <span class="badge">Key-Value Stores</span>
+      <span class="badge blue">Redis</span>
+      <span class="badge">HBase</span>
+      <span class="badge green">Apache Cassandra</span>
+      <span class="badge purple">Neo4j Graph DB</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrapper">
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <h3>Contents</h3>
+    <a href="#kv-stores">Key-Value Stores</a>
+    <a href="#redis">Redis</a>
+    <a href="#redis-structures">Redis Data Structures</a>
+    <a href="#redis-persistence">Redis Persistence &amp; Replication</a>
+    <a href="#wide-column">Wide-Column Overview</a>
+    <a href="#hbase">Apache HBase</a>
+    <a href="#cassandra">Apache Cassandra</a>
+    <a href="#cql">CQL Query Language</a>
+    <a href="#partitioning">Data Partitioning</a>
+    <a href="#graph-neo4j">Graph Databases &amp; Neo4j</a>
+    <a href="#db-comparison">DB Comparison</a>
+    <div class="nav-section">
+      <h3>Hands-On Lab</h3>
+      <a href="#lab">Lab Overview</a>
+      <a href="#lab-redis">Part 1 · Redis</a>
+      <a href="#lab-cassandra">Part 2 · Cassandra</a>
+      <a href="#lab-neo4j">Part 3 · Neo4j</a>
+    </div>
+  </nav>
+
+  <main>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 1 · KEY-VALUE STORES
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="kv-stores">
+      <span class="icon">🗝️</span> NoSQL Key-Value Stores
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem;">
+      Key-value stores are the simplest form of NoSQL database. They trade the rich query capabilities of relational databases for extreme performance, availability, and horizontal scalability. The database knows nothing about the structure of the value — that is entirely the application's responsibility.
+    </p>
+
+    <div class="term-grid">
+      <div class="term-card blue">
+        <div class="term-tag">Core Concept</div>
+        <div class="term-name">Key</div>
+        <p>A unique identifier associated with a data item. Used for fast O(1) retrieval — no full-table scans. Keys are typically strings (e.g., <code>user:42:profile</code>).</p>
+      </div>
+      <div class="term-card">
+        <div class="term-tag">Core Concept</div>
+        <div class="term-name">Value</div>
+        <p>The data item itself. Can be a string, array of bytes, JSON blob, or even a serialised object. The database applies no schema — the application interprets structure.</p>
+      </div>
+      <div class="term-card green">
+        <div class="term-tag">Strength</div>
+        <div class="term-name">Performance &amp; Scale</div>
+        <ul>
+          <li>Sub-millisecond reads/writes</li>
+          <li>Simple horizontal sharding by key hash</li>
+          <li>No joins, no locks, no schema migrations</li>
+          <li>Ideal for caching, sessions, rate-limiting</li>
+        </ul>
+      </div>
+      <div class="term-card yellow">
+        <div class="term-tag">Limitation</div>
+        <div class="term-name">No Query Language</div>
+        <p>You can only GET a value by its exact key. No range queries, no filtering, no aggregations natively — that logic lives in the application.</p>
+      </div>
+    </div>
+
+    <div class="callout info" style="margin-top:1rem">
+      <strong>Data Model:</strong>
+      <p>Think of a key-value store as an enormous, distributed hash map (Python <code>dict</code>). The store can hold <code>"phone" → "(800) 123-4567"</code>, <code>"books" → [book1, book2]</code>, or <code>"address" → {street: "...", city: "..."}</code> under different keys.</p>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 2 · REDIS
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="redis">
+      <span class="icon">🔴</span> Redis — Remote Dictionary Server
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem;">
+      Redis is an open-source, <strong>in-memory</strong> data structure store used as a distributed key-value database, cache, and message broker. Its three defining characteristics set it apart from most NoSQL stores:
+    </p>
+
+    <div class="term-grid">
+      <div class="term-card red">
+        <div class="term-tag">Characteristic 1</div>
+        <div class="term-name">In-Memory First</div>
+        <p>Redis holds its entire dataset in RAM, using disk only for optional persistence (RDB snapshots or AOF logs). This makes reads/writes microsecond-fast.</p>
+      </div>
+      <div class="term-card red">
+        <div class="term-tag">Characteristic 2</div>
+        <div class="term-name">Rich Data Types</div>
+        <p>Unlike plain key-value stores, Redis natively supports Strings, Lists, Sets, Sorted Sets, Hashes, Streams, and more — enabling complex in-memory operations.</p>
+      </div>
+      <div class="term-card red">
+        <div class="term-tag">Characteristic 3</div>
+        <div class="term-name">Replication</div>
+        <p>Redis can replicate data to any number of replicas (leader → follower). Used for read scaling and high availability via Redis Sentinel or Redis Cluster.</p>
+      </div>
+    </div>
+
+    <!-- Redis Architecture Diagram (interactive) -->
+    <div class="diagram-container" style="margin-top:1.5rem">
+      <h3>🏗️ Redis Deployment Topologies <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Click a topology to see when to use it.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem" id="redis-topo">
+
+        <div class="term-card step-el" style="cursor:pointer;border:2px solid var(--border)" onclick="selectTopo(this,'simple')" id="topo-simple">
+          <div class="term-tag">Topology A</div>
+          <div class="term-name">Simple (Single Node)</div>
+          <svg viewBox="0 0 100 60" width="100" style="display:block;margin:.5rem auto">
+            <rect x="30" y="10" width="40" height="40" rx="6" fill="#e53e3e" opacity=".85"/>
+            <text x="50" y="35" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">Primary</text>
+          </svg>
+          <p style="font-size:.78rem;color:var(--muted)">Dev/test only. No redundancy.</p>
+        </div>
+
+        <div class="term-card step-el" style="cursor:pointer;border:2px solid var(--border)" onclick="selectTopo(this,'ha')" id="topo-ha">
+          <div class="term-tag">Topology B</div>
+          <div class="term-name">HA (Primary + Replica)</div>
+          <svg viewBox="0 0 140 60" width="140" style="display:block;margin:.5rem auto">
+            <rect x="5"  y="10" width="50" height="40" rx="6" fill="#e53e3e" opacity=".85"/>
+            <text x="30" y="35" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">Primary</text>
+            <line x1="55" y1="30" x2="85" y2="30" stroke="#c8390a" stroke-width="2" marker-end="url(#arr)"/>
+            <rect x="85" y="10" width="50" height="40" rx="6" fill="#e53e3e" opacity=".5"/>
+            <text x="110" y="35" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">Replica</text>
+            <defs><marker id="arr" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#c8390a"/></marker></defs>
+          </svg>
+          <p style="font-size:.78rem;color:var(--muted)">Failover support, read scaling.</p>
+        </div>
+
+        <div class="term-card step-el" style="cursor:pointer;border:2px solid var(--border)" onclick="selectTopo(this,'cluster')" id="topo-cluster">
+          <div class="term-tag">Topology C</div>
+          <div class="term-name">Clustered (Sharded)</div>
+          <svg viewBox="0 0 160 80" width="160" style="display:block;margin:.5rem auto">
+            <rect x="5"  y="20" width="40" height="30" rx="5" fill="#e53e3e" opacity=".85"/><text x="25" y="39" text-anchor="middle" fill="#fff" font-size="9">P1</text>
+            <rect x="60" y="20" width="40" height="30" rx="5" fill="#e53e3e" opacity=".85"/><text x="80" y="39" text-anchor="middle" fill="#fff" font-size="9">P2</text>
+            <rect x="115" y="20" width="40" height="30" rx="5" fill="#e53e3e" opacity=".85"/><text x="135" y="39" text-anchor="middle" fill="#fff" font-size="9">Pn</text>
+            <line x1="45" y1="35" x2="60" y2="35" stroke="#c8390a" stroke-width="1.5" stroke-dasharray="4,3"/>
+            <line x1="100" y1="35" x2="115" y2="35" stroke="#c8390a" stroke-width="1.5" stroke-dasharray="4,3"/>
+          </svg>
+          <p style="font-size:.78rem;color:var(--muted)">Horizontal sharding across nodes.</p>
+        </div>
+
+        <div class="term-card step-el" style="cursor:pointer;border:2px solid var(--border)" onclick="selectTopo(this,'ha-cluster')" id="topo-ha-cluster">
+          <div class="term-tag">Topology D</div>
+          <div class="term-name">HA Cluster</div>
+          <svg viewBox="0 0 200 80" width="180" style="display:block;margin:.5rem auto">
+            <rect x="5"  y="10" width="38" height="25" rx="4" fill="#e53e3e" opacity=".9"/><text x="24" y="27" text-anchor="middle" fill="#fff" font-size="8">P1</text>
+            <rect x="5"  y="45" width="38" height="25" rx="4" fill="#e53e3e" opacity=".5"/><text x="24" y="62" text-anchor="middle" fill="#fff" font-size="8">R1</text>
+            <line x1="43" y1="22" x2="58" y2="22" stroke="#c8390a" stroke-width="1.5"/>
+            <line x1="43" y1="57" x2="58" y2="57" stroke="#c8390a" stroke-width="1.5"/>
+            <rect x="58" y="10" width="38" height="25" rx="4" fill="#e53e3e" opacity=".9"/><text x="77" y="27" text-anchor="middle" fill="#fff" font-size="8">P2</text>
+            <rect x="58" y="45" width="38" height="25" rx="4" fill="#e53e3e" opacity=".5"/><text x="77" y="62" text-anchor="middle" fill="#fff" font-size="8">R2</text>
+            <line x1="96" y1="22" x2="111" y2="22" stroke="#c8390a" stroke-width="1.5"/>
+            <rect x="111" y="10" width="38" height="25" rx="4" fill="#e53e3e" opacity=".9"/><text x="130" y="27" text-anchor="middle" fill="#fff" font-size="8">Pn</text>
+            <rect x="111" y="45" width="38" height="25" rx="4" fill="#e53e3e" opacity=".5"/><text x="130" y="62" text-anchor="middle" fill="#fff" font-size="8">Rn</text>
+          </svg>
+          <p style="font-size:.78rem;color:var(--muted)">Production. Each shard has a replica.</p>
+        </div>
+      </div>
+      <div class="step-info" id="topo-info">
+        <div class="si-label">Select a topology above</div>
+        Click any card to learn when to use each Redis deployment model.
+      </div>
+    </div>
+
+    <!-- Redis Caching Use Case -->
+    <h2 class="sub-title" id="redis-caching">Redis as a Cache — The Classic Use Case</h2>
+    <p style="font-size:.93rem;color:#444;margin-bottom:.8rem">
+      Imagine millions of users loading a celebrity's Twitter profile every minute. Without caching, each request hits the database — expensive and slow. Redis solves this by keeping frequently-read data in memory:
+    </p>
+    <div class="arch-flow">
+      <div class="arch-node" style="background:#e8f0fb;border-color:#1557a0">
+        <div class="node-title">👤 Client</div>
+        <div class="node-items">GET /profile/elon-musk</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node">
+        <div class="node-title">🖥️ App Server</div>
+        <div class="node-items">Check Redis first</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-node" style="background:#fef2f2;border-color:#b91c1c">
+        <div class="node-title">🔴 Redis Cache</div>
+        <div class="node-items">GET "elon-musk"<br>HIT → return fast</div>
+      </div>
+      <div class="arch-arrow" style="color:var(--muted)">or</div>
+      <div class="arch-node" style="background:#e6f4ee;border-color:#0d7a4e">
+        <div class="node-title">🗄️ Database</div>
+        <div class="node-items">MISS → query DB<br>SET into Redis</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 3 · REDIS DATA STRUCTURES
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="redis-structures">
+      <span class="icon">📦</span> Redis Data Structures &amp; Commands
+    </div>
+
+    <div class="term-grid">
+      <div class="term-card blue">
+        <div class="term-tag">Type 1</div>
+        <div class="term-name">String</div>
+        <p>Simplest type. Stores text, numbers, or binary data. Max 512 MB per value.</p>
+        <ul>
+          <li><code>SET car "Audi"</code></li>
+          <li><code>GET car</code> → "Audi"</li>
+          <li><code>INCR counter</code> (atomic increment)</li>
+          <li><code>EXPIRE key 3600</code> (TTL in seconds)</li>
+        </ul>
+      </div>
+      <div class="term-card green">
+        <div class="term-tag">Type 2</div>
+        <div class="term-name">Hash</div>
+        <p>A map of field-value pairs stored under one key. Perfect for objects.</p>
+        <ul>
+          <li><code>HSET user:1 name "Alice" age 30</code></li>
+          <li><code>HGET user:1 name</code> → "Alice"</li>
+          <li><code>HGETALL user:1</code></li>
+        </ul>
+      </div>
+      <div class="term-card purple">
+        <div class="term-tag">Type 3</div>
+        <div class="term-name">List</div>
+        <p>Ordered list of strings. Supports push/pop from both ends — great for queues and stacks.</p>
+        <ul>
+          <li><code>LPUSH tasks "task1"</code></li>
+          <li><code>RPOP tasks</code></li>
+          <li><code>LRANGE tasks 0 -1</code></li>
+        </ul>
+      </div>
+      <div class="term-card teal">
+        <div class="term-tag">Type 4</div>
+        <div class="term-name">Sorted Set</div>
+        <p>Like a Set but each member has a floating-point score. Used for leaderboards and time-series.</p>
+        <ul>
+          <li><code>ZADD leaderboard 100 "Alice"</code></li>
+          <li><code>ZRANGE leaderboard 0 -1 WITHSCORES</code></li>
+          <li><code>ZRANK leaderboard "Alice"</code></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="code-block" style="margin-top:1rem">
+      <div class="cb-label">REDIS-CLI — String & Hash Operations</div>
+<span class="cm"># String basics</span>
+127.0.0.1:<span class="num">6379</span>&gt; <span class="kw">SET</span> <span class="str">car</span> <span class="str">"Audi"</span>
+OK
+127.0.0.1:<span class="num">6379</span>&gt; <span class="kw">GET</span> <span class="str">car</span>
+<span class="str">"Audi"</span>
+127.0.0.1:<span class="num">6379</span>&gt; <span class="kw">SET</span> <span class="str">server:name</span> <span class="str">google</span>
+OK
+127.0.0.1:<span class="num">6379</span>&gt; <span class="kw">SET</span> <span class="str">server:port</span> <span class="num">8080</span>
+OK
+
+<span class="cm"># Namespaced keys (convention: resource:id:field)</span>
+127.0.0.1:<span class="num">6379</span>&gt; <span class="kw">HSET</span> <span class="str">user:42</span> name <span class="str">"Alice"</span> email <span class="str">"alice@srh.de"</span> role <span class="str">"student"</span>
+(integer) <span class="num">3</span>
+127.0.0.1:<span class="num">6379</span>&gt; <span class="kw">HGET</span> <span class="str">user:42</span> name
+<span class="str">"Alice"</span>
+
+<span class="cm"># Flush all (DANGEROUS in production)</span>
+127.0.0.1:<span class="num">6379</span>&gt; <span class="kw">FLUSHALL</span>
+OK
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 3b · REDIS PERSISTENCE & REPLICATION
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="redis-persistence">
+      <span class="icon">💾</span> Redis Persistence &amp; Replication — What Happens When a Node Dies?
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      Redis is in-memory — so what happens to data when the process crashes or the machine reboots? Redis offers two persistence mechanisms, and each topology handles failure differently. Understanding this is critical before choosing Redis for production.
+    </p>
+
+    <!-- Persistence Mechanisms -->
+    <div class="diagram-container">
+      <h3>💾 Persistence Modes <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Click a mode to see how it works and what you lose on a crash.</p>
+      <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-bottom:1rem">
+        <button class="diag-btn" onclick="showPersist('none')">No Persistence</button>
+        <button class="diag-btn sec" onclick="showPersist('rdb')">RDB Snapshots</button>
+        <button class="diag-btn sec" onclick="showPersist('aof')">AOF Log</button>
+        <button class="diag-btn sec" onclick="showPersist('hybrid')">RDB + AOF (Hybrid)</button>
+      </div>
+      <div id="persist-detail">
+        <div class="callout info"><strong>Select a mode above</strong><p>Compare Redis persistence strategies to understand the durability vs performance trade-off.</p></div>
+      </div>
+    </div>
+
+    <!-- Replication Step-Through -->
+    <div class="diagram-container" style="margin-top:1.5rem">
+      <h3>🔁 Replication Flow &amp; Failover — Step by Step <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:.6rem">Step through what happens during normal operation and when the Primary crashes.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.8rem">
+        <button class="diag-btn sec" id="rep-prev-btn" onclick="stepRepl(-1)" disabled>← Prev</button>
+        <button class="diag-btn" id="rep-next-btn" onclick="stepRepl(1)">Next →</button>
+        <span class="diag-hint" id="rep-step-label">Step 1 of 7</span>
+      </div>
+      <div class="step-progress" id="rep-progress"></div>
+
+      <!-- Replication SVG diagram -->
+      <svg viewBox="0 0 600 220" width="100%" style="max-width:600px;display:block;margin:.5rem auto">
+        <defs>
+          <marker id="rarr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#c8390a"/></marker>
+          <marker id="garr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#0d7a4e"/></marker>
+          <marker id="barr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#1557a0"/></marker>
+        </defs>
+
+        <!-- Sentinel boxes -->
+        <rect x="240" y="5" width="120" height="28" rx="5" fill="#fff8e1" stroke="#856404"/>
+        <text x="300" y="23" text-anchor="middle" font-size="10" fill="#856404" font-weight="bold">Redis Sentinel (×3)</text>
+
+        <!-- Primary -->
+        <rect id="rep-primary" x="30" y="70" width="120" height="60" rx="8" fill="#e53e3e" stroke="#fff" stroke-width="2"/>
+        <text x="90" y="97" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">PRIMARY</text>
+        <text x="90" y="112" text-anchor="middle" fill="#fff" font-size="9">Port 6379</text>
+        <text id="rep-primary-label" x="90" y="148" text-anchor="middle" font-size="9" fill="#6c757d">Accepts reads &amp; writes</text>
+
+        <!-- Replica 1 -->
+        <rect id="rep-r1" x="230" y="70" width="120" height="60" rx="8" fill="#e53e3e" opacity="0.55" stroke="#fff" stroke-width="2"/>
+        <text x="290" y="97" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">REPLICA 1</text>
+        <text x="290" y="112" text-anchor="middle" fill="#fff" font-size="9">Port 6380</text>
+        <text id="rep-r1-label" x="290" y="148" text-anchor="middle" font-size="9" fill="#6c757d">Read-only</text>
+
+        <!-- Replica 2 -->
+        <rect id="rep-r2" x="430" y="70" width="120" height="60" rx="8" fill="#e53e3e" opacity="0.55" stroke="#fff" stroke-width="2"/>
+        <text x="490" y="97" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">REPLICA 2</text>
+        <text x="490" y="112" text-anchor="middle" fill="#fff" font-size="9">Port 6381</text>
+        <text id="rep-r2-label" x="490" y="148" text-anchor="middle" font-size="9" fill="#6c757d">Read-only</text>
+
+        <!-- Replication arrows (always visible baseline) -->
+        <line id="rep-arrow1" x1="150" y1="100" x2="230" y2="100" stroke="#dee2e6" stroke-width="2" marker-end="url(#rarr)" stroke-dasharray="5,3"/>
+        <line id="rep-arrow2" x1="350" y1="100" x2="430" y2="100" stroke="#dee2e6" stroke-width="2" marker-end="url(#rarr)" stroke-dasharray="5,3"/>
+
+        <!-- Sentinel monitoring arrows -->
+        <line id="sent-line1" x1="300" y1="33" x2="90"  y2="70" stroke="#856404" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.4"/>
+        <line id="sent-line2" x1="300" y1="33" x2="290" y2="70" stroke="#856404" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.4"/>
+        <line id="sent-line3" x1="300" y1="33" x2="490" y2="70" stroke="#856404" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.4"/>
+
+        <!-- Client write arrow -->
+        <line id="rep-client-write" x1="90" y1="170" x2="90" y2="145" stroke="#1557a0" stroke-width="0" marker-end="url(#barr)" opacity="0"/>
+        <text id="rep-client-label" x="90" y="195" text-anchor="middle" font-size="10" fill="#1557a0" opacity="0">Client</text>
+
+        <!-- Promote arrow -->
+        <line id="rep-promote" x1="290" y1="60" x2="290" y2="33" stroke="#0d7a4e" stroke-width="0" marker-end="url(#garr)" opacity="0"/>
+        <text id="rep-promote-label" x="380" y="175" text-anchor="middle" font-size="9" fill="#0d7a4e" font-weight="bold" opacity="0">Replica 1 promoted to PRIMARY</text>
+      </svg>
+
+      <div class="step-info" id="rep-step-info">
+        <div class="si-label">Step 1 — Normal Operation</div>
+        The Primary accepts all <strong>write</strong> operations. Both replicas asynchronously receive a copy of every write command. Clients can read from replicas to distribute load. Redis Sentinel (×3) continuously monitors all three nodes via PING/PONG heartbeats.
+      </div>
+    </div>
+
+    <!-- Per-topology failure table -->
+    <h2 class="sub-title">What Happens on Node Failure — by Topology</h2>
+    <div class="compare-wrapper">
+      <table class="compare">
+        <thead>
+          <tr><th>Topology</th><th>Node That Fails</th><th>Data Lost?</th><th>Downtime?</th><th>Recovery</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Single Node</strong></td>
+            <td>The only node</td>
+            <td class="lose">YES — all in-memory data</td>
+            <td class="lose">YES — until restart</td>
+            <td>Restart process; RDB/AOF restores last snapshot</td>
+          </tr>
+          <tr>
+            <td><strong>HA (Primary + Replica)</strong></td>
+            <td>Primary crashes</td>
+            <td class="dim">Writes since last sync (async lag)</td>
+            <td class="dim">30–60s — Sentinel detects &amp; promotes replica</td>
+            <td>Sentinel promotes Replica → new Primary. Old primary rejoins as Replica</td>
+          </tr>
+          <tr>
+            <td><strong>HA (Primary + Replica)</strong></td>
+            <td>Replica crashes</td>
+            <td class="win">None</td>
+            <td class="win">None</td>
+            <td>Replica restarts, issues PSYNC to catch up missed commands</td>
+          </tr>
+          <tr>
+            <td><strong>Redis Cluster</strong></td>
+            <td>One shard's primary</td>
+            <td class="dim">Writes since last sync</td>
+            <td class="dim">~15s — cluster detects &amp; promotes</td>
+            <td>Cluster automatically promotes the shard's replica; other shards unaffected</td>
+          </tr>
+          <tr>
+            <td><strong>Redis Cluster</strong></td>
+            <td>Shard primary + replica (both)</td>
+            <td class="lose">YES — that shard's data</td>
+            <td class="lose">YES — cluster goes down (no replica to promote)</td>
+            <td>Requires manual intervention or cluster-require-full-coverage=no</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout tip" style="margin-top:1rem">
+      <strong>Production rule of thumb:</strong>
+      <p>Always run Redis Cluster with at least RF=2 (each shard has a replica). Enable AOF with <code>appendfsync everysec</code> for a maximum data loss window of 1 second. Never run a single node in production unless the data is 100% reconstructable from another source.</p>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 4 · WIDE-COLUMN OVERVIEW
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="wide-column">
+      <span class="icon">📊</span> Column-Based &amp; Wide-Column Databases
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      Traditional RDBMS stores data row-by-row. Column-oriented databases store data column-by-column on disk. Wide-column stores take this further, allowing each row to have a <em>different set of columns</em>.
+    </p>
+
+    <!-- Interactive: Row-store vs Column-store -->
+    <div class="diagram-container">
+      <h3>🏗️ Row-Store vs Column-Store <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Toggle to see how the same data is physically laid out on disk.</p>
+      <div style="display:flex;gap:.6rem;margin-bottom:1rem">
+        <button class="diag-btn" onclick="showStorage('row')">Row-Store (RDBMS)</button>
+        <button class="diag-btn sec" onclick="showStorage('col')">Column-Store</button>
+      </div>
+      <div id="storage-row">
+        <div style="font-size:.82rem;color:var(--muted);margin-bottom:.5rem">Data stored sequentially by <strong>row</strong>. Reading one column requires scanning all rows.</div>
+        <div style="overflow-x:auto">
+          <table class="compare" style="min-width:400px">
+            <thead><tr><th>Block 1 (Disk)</th><th>Block 2 (Disk)</th><th>Block 3 (Disk)</th></tr></thead>
+            <tbody>
+              <tr><td><span class="win">R1:</span> Alice | 30 | Berlin</td><td><span class="win">R2:</span> Bob | 25 | Munich</td><td><span class="win">R3:</span> Carol | 28 | Hamburg</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn" style="margin-top:.6rem">
+          <strong>SELECT AVG(age):</strong>
+          <p>Must read ALL columns (Alice, 30, Berlin, Bob, 25, Munich…) even though only <em>age</em> is needed. Wastes I/O.</p>
+        </div>
+      </div>
+      <div id="storage-col" style="display:none">
+        <div style="font-size:.82rem;color:var(--muted);margin-bottom:.5rem">Data stored sequentially by <strong>column</strong>. Analytical queries read only the needed columns.</div>
+        <div style="overflow-x:auto">
+          <table class="compare" style="min-width:400px">
+            <thead><tr><th>Name Block</th><th>Age Block</th><th>City Block</th></tr></thead>
+            <tbody>
+              <tr><td>Alice | Bob | Carol</td><td><span class="win">30 | 25 | 28</span></td><td>Berlin | Munich | Hamburg</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout tip" style="margin-top:.6rem">
+          <strong>SELECT AVG(age):</strong>
+          <p>Read only the <em>Age Block</em>. 3× less I/O, plus columns compress extremely well (similar values → delta encoding).</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-grid" style="margin-top:1rem">
+      <div class="term-card teal">
+        <div class="term-tag">Google BigTable</div>
+        <div class="term-name">BigTable</div>
+        <p>Google's distributed storage system for Big Data. Used internally for Gmail, Google Search index, and YouTube. The <strong>inspiration</strong> for HBase. Uses Google File System (GFS) for storage.</p>
+      </div>
+      <div class="term-card">
+        <div class="term-tag">Open Source</div>
+        <div class="term-name">Apache HBase</div>
+        <p>Open-source clone of BigTable running on HDFS (Hadoop Distributed File System). Can also store data on Amazon S3. Best when you already have a Hadoop investment.</p>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 5 · HBASE
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="hbase">
+      <span class="icon">🐘</span> Apache HBase — Architecture &amp; Data Model
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      HBase organises data into <strong>tables</strong> with rows and <strong>column families</strong>. Crucially, column qualifiers (the actual columns within a family) are schema-free and can differ per row. Each cell can store multiple timestamped versions.
+    </p>
+
+    <!-- HBase Data Model Diagram -->
+    <div class="diagram-container">
+      <h3>🏗️ HBase Data Model <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Click a column family to highlight it.</p>
+      <div style="overflow-x:auto">
+        <table class="compare" id="hbase-table" style="min-width:600px">
+          <thead>
+            <tr>
+              <th>Row Key</th>
+              <th colspan="3" style="background:#e4f5f5;cursor:pointer" onclick="highlightCF('info')">Column Family: Info</th>
+              <th colspan="2" style="background:#f0eaf8;cursor:pointer" onclick="highlightCF('scores')">Column Family: Scores</th>
+            </tr>
+            <tr>
+              <th></th>
+              <th style="background:#e4f5f5">name</th>
+              <th style="background:#e4f5f5">email</th>
+              <th style="background:#e4f5f5">city</th>
+              <th style="background:#f0eaf8">math</th>
+              <th style="background:#f0eaf8">data_eng</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td class="pk-highlight">student:001</td><td>Alice</td><td>alice@srh.de</td><td>Heidelberg</td><td>92</td><td>88</td></tr>
+            <tr><td class="pk-highlight">student:002</td><td>Bob</td><td>bob@srh.de</td><td>Mannheim</td><td>78</td><td><span class="dim">null</span></td></tr>
+            <tr><td class="pk-highlight">student:003</td><td>Carol</td><td>carol@srh.de</td><td></td><td>85</td><td>91</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="step-info" id="cf-info">
+        <div class="si-label">HBase key concept</div>
+        Each row is uniquely identified by a <strong>Row Key</strong>. Rows are sorted lexicographically by row key. Column qualifiers are dynamic — Bob has no <em>data_eng</em> score and Carol has no <em>city</em>.
+      </div>
+    </div>
+
+    <div class="term-grid" style="margin-top:1rem">
+      <div class="term-card">
+        <div class="term-tag">Concept</div>
+        <div class="term-name">Row Key</div>
+        <p>The primary key of a row. Rows are stored sorted by row key (lexicographic order). Design your row key carefully — it determines read performance.</p>
+      </div>
+      <div class="term-card teal">
+        <div class="term-tag">Concept</div>
+        <div class="term-name">Column Family</div>
+        <p>A named group of columns. Defined at table creation time. Each family is stored separately on disk. Keep column families small and few (ideally 1–3).</p>
+      </div>
+      <div class="term-card blue">
+        <div class="term-tag">Concept</div>
+        <div class="term-name">Column Qualifier</div>
+        <p>The actual column name within a family (family:qualifier). These are dynamic — different rows can have completely different qualifiers.</p>
+      </div>
+      <div class="term-card purple">
+        <div class="term-tag">Concept</div>
+        <div class="term-name">Cell &amp; Versions</div>
+        <p>A cell is identified by (row key, column family, column qualifier, timestamp). HBase keeps multiple timestamped versions per cell, enabling time-travel queries.</p>
+      </div>
+    </div>
+
+    <!-- HBase CRUD code -->
+    <div class="code-block" style="margin-top:1rem">
+      <div class="cb-label">HBase Shell — CRUD Operations</div>
+<span class="cm"># Create a table with two column families</span>
+<span class="kw">create</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'Name'</span>, <span class="str">'Address'</span>, <span class="str">'Details'</span>
+
+<span class="cm"># Insert data (put tablename, rowkey, 'family:qualifier', value)</span>
+<span class="kw">put</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'row1'</span>, <span class="str">'Name:Fname'</span>, <span class="str">'John'</span>
+<span class="kw">put</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'row1'</span>, <span class="str">'Name:Lname'</span>, <span class="str">'Smith'</span>
+<span class="kw">put</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'row1'</span>, <span class="str">'Details:Job'</span>, <span class="str">'Engineer'</span>
+<span class="kw">put</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'row2'</span>, <span class="str">'Name:Fname'</span>, <span class="str">'Alicia'</span>
+<span class="kw">put</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'row2'</span>, <span class="str">'Details:Supervisor'</span>, <span class="str">'James Borg'</span>
+
+<span class="cm"># Retrieve one row</span>
+<span class="kw">get</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'row1'</span>
+
+<span class="cm"># Scan all rows</span>
+<span class="kw">scan</span> <span class="str">'EMPLOYEE'</span>
+
+<span class="cm"># Delete a cell</span>
+<span class="kw">delete</span> <span class="str">'EMPLOYEE'</span>, <span class="str">'row1'</span>, <span class="str">'Details:Job'</span>
+
+<span class="cm"># Drop the table (must disable first)</span>
+<span class="kw">disable</span> <span class="str">'EMPLOYEE'</span>
+<span class="kw">drop</span>    <span class="str">'EMPLOYEE'</span>
+    </div>
+
+    <!-- HBase Architecture — Interactive -->
+    <div class="diagram-container" style="margin-top:1.5rem">
+      <h3>🏗️ HBase Architecture — Components &amp; Data Paths <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:.8rem">Select a path to trace how HBase handles reads and writes end-to-end. Click any component for details.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem">
+        <button class="diag-btn" onclick="showHbasePath('write')">▶ Write Path</button>
+        <button class="diag-btn sec" onclick="showHbasePath('read')">▶ Read Path</button>
+        <button class="diag-btn sec" onclick="showHbasePath('arch')">📐 Component Overview</button>
+      </div>
+
+      <!-- Architecture SVG -->
+      <svg id="hbase-arch-svg" viewBox="0 0 700 340" width="100%" style="max-width:700px;display:block;margin:0 auto">
+        <defs>
+          <marker id="hbarr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#c8390a"/></marker>
+          <marker id="hbarr-g" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#0d7a4e"/></marker>
+          <marker id="hbarr-b" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#1557a0"/></marker>
+        </defs>
+
+        <!-- CLIENT -->
+        <g id="hb-client" onclick="selectHbComp('client')" style="cursor:pointer">
+          <rect x="10" y="140" width="90" height="55" rx="8" fill="#e8f0fb" stroke="#1557a0" stroke-width="2"/>
+          <text x="55" y="163" text-anchor="middle" font-size="10" font-weight="bold" fill="#1557a0">Client</text>
+          <text x="55" y="178" text-anchor="middle" font-size="8.5" fill="#1557a0">Java / REST</text>
+          <text x="55" y="190" text-anchor="middle" font-size="8" fill="#6c757d">HBase API</text>
+        </g>
+
+        <!-- ZOOKEEPER -->
+        <g id="hb-zk" onclick="selectHbComp('zk')" style="cursor:pointer">
+          <rect x="140" y="20" width="110" height="55" rx="8" fill="#fff8e1" stroke="#856404" stroke-width="2"/>
+          <text x="195" y="43" text-anchor="middle" font-size="10" font-weight="bold" fill="#856404">ZooKeeper</text>
+          <text x="195" y="57" text-anchor="middle" font-size="8.5" fill="#856404">Quorum (3-5 nodes)</text>
+          <text x="195" y="69" text-anchor="middle" font-size="8" fill="#6c757d">Coordination service</text>
+        </g>
+
+        <!-- HMASTER -->
+        <g id="hb-master" onclick="selectHbComp('master')" style="cursor:pointer">
+          <rect x="140" y="140" width="110" height="55" rx="8" fill="#fff0eb" stroke="#c8390a" stroke-width="2"/>
+          <text x="195" y="163" text-anchor="middle" font-size="10" font-weight="bold" fill="#c8390a">HMaster</text>
+          <text x="195" y="177" text-anchor="middle" font-size="8.5" fill="#c8390a">Region assignment</text>
+          <text x="195" y="189" text-anchor="middle" font-size="8" fill="#6c757d">DDL operations</text>
+        </g>
+
+        <!-- REGIONSERVER 1 -->
+        <g id="hb-rs1" onclick="selectHbComp('rs')" style="cursor:pointer">
+          <rect x="300" y="80" width="175" height="175" rx="8" fill="#e4f5f5" stroke="#0d6b6b" stroke-width="2"/>
+          <text x="387" y="103" text-anchor="middle" font-size="10" font-weight="bold" fill="#0d6b6b">RegionServer</text>
+          <!-- WAL -->
+          <rect x="315" y="115" width="65" height="35" rx="5" fill="#fef2f2" stroke="#b91c1c"/>
+          <text x="347" y="130" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#b91c1c">WAL</text>
+          <text x="347" y="143" text-anchor="middle" font-size="7.5" fill="#6c757d">Write-Ahead Log</text>
+          <!-- MemStore -->
+          <rect x="395" y="115" width="65" height="35" rx="5" fill="#e6f4ee" stroke="#0d7a4e"/>
+          <text x="427" y="130" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#0d7a4e">MemStore</text>
+          <text x="427" y="143" text-anchor="middle" font-size="7.5" fill="#6c757d">In-memory</text>
+          <!-- BlockCache -->
+          <rect x="315" y="165" width="145" height="35" rx="5" fill="#f0eaf8" stroke="#5a3d99"/>
+          <text x="387" y="180" text-anchor="middle" font-size="8.5" font-weight="bold" fill="#5a3d99">BlockCache (Read Cache)</text>
+          <text x="387" y="193" text-anchor="middle" font-size="7.5" fill="#6c757d">Recently read HFile blocks</text>
+          <!-- flush arrow -->
+          <line id="hb-flush" x1="427" y1="150" x2="427" y2="225" stroke="#0d7a4e" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.4"/>
+          <text x="440" y="220" font-size="7" fill="#0d7a4e" opacity="0.6">flush</text>
+        </g>
+
+        <!-- REGIONSERVER 2 (smaller, represents additional RS) -->
+        <g id="hb-rs2" onclick="selectHbComp('rs')" style="cursor:pointer">
+          <rect x="300" y="265" width="175" height="45" rx="8" fill="#e4f5f5" stroke="#0d6b6b" stroke-width="1.5" stroke-dasharray="6,3"/>
+          <text x="387" y="285" text-anchor="middle" font-size="9" fill="#0d6b6b">RegionServer N</text>
+          <text x="387" y="300" text-anchor="middle" font-size="7.5" fill="#6c757d">(horizontal scale-out)</text>
+        </g>
+
+        <!-- HDFS -->
+        <g id="hb-hdfs" onclick="selectHbComp('hdfs')" style="cursor:pointer">
+          <rect x="525" y="80" width="150" height="120" rx="8" fill="#e6f4ee" stroke="#0d7a4e" stroke-width="2"/>
+          <text x="600" y="103" text-anchor="middle" font-size="10" font-weight="bold" fill="#0d7a4e">HDFS</text>
+          <text x="600" y="118" text-anchor="middle" font-size="8.5" fill="#0d7a4e">Distributed Storage</text>
+          <rect x="540" y="128" width="115" height="28" rx="4" fill="#fff" stroke="#dee2e6"/>
+          <text x="597" y="145" text-anchor="middle" font-size="8.5" fill="#333">HFiles (SSTables)</text>
+          <rect x="540" y="163" width="115" height="28" rx="4" fill="#fff" stroke="#dee2e6"/>
+          <text x="597" y="180" text-anchor="middle" font-size="8.5" fill="#333">3× replicated blocks</text>
+        </g>
+
+        <!-- ARROWS (static) -->
+        <!-- Client → ZooKeeper (lookup region location) -->
+        <line id="hb-a-czk" x1="100" y1="155" x2="140" y2="47" stroke="#856404" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#hbarr)"/>
+        <!-- Client → HMaster (DDL only) -->
+        <line id="hb-a-cm" x1="100" y1="167" x2="140" y2="167" stroke="#c8390a" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#hbarr)"/>
+        <!-- Client → RegionServer (data) -->
+        <line id="hb-a-crs" x1="100" y1="175" x2="300" y2="175" stroke="#1557a0" stroke-width="2" marker-end="url(#hbarr-b)"/>
+        <!-- ZooKeeper → HMaster -->
+        <line x1="195" y1="75" x2="195" y2="140" stroke="#856404" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <!-- RegionServer → HDFS -->
+        <line id="hb-a-rshdfs" x1="475" y1="140" x2="525" y2="140" stroke="#0d7a4e" stroke-width="2" marker-end="url(#hbarr-g)"/>
+      </svg>
+
+      <div class="step-info" id="hbase-path-info" style="margin-top:.8rem">
+        <div class="si-label">Select a path above</div>
+        Click <strong>Write Path</strong>, <strong>Read Path</strong>, or a component to understand what happens at each step.
+      </div>
+
+      <!-- Write path steps -->
+      <div id="hbase-write-steps" style="display:none;margin-top:1rem">
+        <div style="font-size:.85rem;font-weight:700;color:var(--srh-orange);margin-bottom:.5rem">Write Path — Step by Step</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.7rem">
+          <div class="term-card" style="border-left-color:#b91c1c">
+            <div class="term-tag" style="color:#b91c1c">Step 1</div>
+            <div class="term-name">Client → ZooKeeper</div>
+            <p style="font-size:.82rem">Client asks ZooKeeper: "Which RegionServer owns the row key I want to write?" ZooKeeper returns the RegionServer address. This result is <strong>cached</strong> by the client for subsequent writes.</p>
+          </div>
+          <div class="term-card" style="border-left-color:#c8390a">
+            <div class="term-tag" style="color:#c8390a">Step 2</div>
+            <div class="term-name">Client → RegionServer</div>
+            <p style="font-size:.82rem">Client sends the write directly to the target RegionServer. HMaster is <strong>NOT involved</strong> in writes — it only handles schema changes (DDL) and region assignments.</p>
+          </div>
+          <div class="term-card red" style="border-left-color:#b91c1c">
+            <div class="term-tag">Step 3 — WAL First!</div>
+            <div class="term-name">Write-Ahead Log (WAL)</div>
+            <p style="font-size:.82rem">The RegionServer writes to the WAL on HDFS <strong>before</strong> anything else. If the server crashes after this point, the write can be replayed from the WAL. This is what makes HBase durable.</p>
+          </div>
+          <div class="term-card green">
+            <div class="term-tag">Step 4</div>
+            <div class="term-name">MemStore (In-Memory)</div>
+            <p style="font-size:.82rem">After WAL, the data is written to the MemStore — an in-memory sorted structure per column family. Writes are fast because they go to RAM. The MemStore accumulates writes.</p>
+          </div>
+          <div class="term-card teal">
+            <div class="term-tag">Step 5 — Flush</div>
+            <div class="term-name">MemStore → HFile</div>
+            <p style="font-size:.82rem">When the MemStore reaches its threshold (~128 MB), it is flushed to an immutable <strong>HFile</strong> on HDFS. This is the actual durable write. Multiple HFiles accumulate over time.</p>
+          </div>
+          <div class="term-card purple">
+            <div class="term-tag">Step 6 — Compaction</div>
+            <div class="term-name">Minor &amp; Major Compaction</div>
+            <p style="font-size:.82rem"><strong>Minor:</strong> merges a few small HFiles into one larger file (background). <strong>Major:</strong> merges all HFiles for a region, removes deleted/expired cells. Keeps read performance healthy.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Read path steps -->
+      <div id="hbase-read-steps" style="display:none;margin-top:1rem">
+        <div style="font-size:.85rem;font-weight:700;color:var(--blue);margin-bottom:.5rem">Read Path — Step by Step</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.7rem">
+          <div class="term-card blue">
+            <div class="term-tag">Step 1</div>
+            <div class="term-name">Client → ZooKeeper</div>
+            <p style="font-size:.82rem">Same as write: client asks ZooKeeper for the RegionServer that owns the requested row key. The META table location is cached after the first lookup.</p>
+          </div>
+          <div class="term-card blue">
+            <div class="term-tag">Step 2</div>
+            <div class="term-name">Client → RegionServer</div>
+            <p style="font-size:.82rem">Client sends GET or SCAN request directly to the RegionServer. The RegionServer must now find the data — it could be in multiple places.</p>
+          </div>
+          <div class="term-card purple">
+            <div class="term-tag">Step 3 — Check Cache</div>
+            <div class="term-name">BlockCache First</div>
+            <p style="font-size:.82rem">RegionServer checks the <strong>BlockCache</strong> (in-memory LRU cache of recently-read HFile blocks) first. Cache hit → data returned immediately. This is why repeated reads are fast.</p>
+          </div>
+          <div class="term-card green">
+            <div class="term-tag">Step 4 — Check RAM</div>
+            <div class="term-name">MemStore</div>
+            <p style="font-size:.82rem">The MemStore may contain unflushed writes that are newer than any HFile. The RegionServer must check the MemStore to get the most recent version of the cell.</p>
+          </div>
+          <div class="term-card teal">
+            <div class="term-tag">Step 5 — Disk</div>
+            <div class="term-name">HFiles on HDFS</div>
+            <p style="font-size:.82rem">If the data isn't in BlockCache or MemStore, the RegionServer reads HFiles from HDFS. Multiple HFiles may need to be checked (newest first). Bloom filters reduce unnecessary file reads.</p>
+          </div>
+          <div class="term-card">
+            <div class="term-tag">Step 6</div>
+            <div class="term-name">Merge &amp; Return</div>
+            <p style="font-size:.82rem">Results from BlockCache + MemStore + HFiles are merged. The most recent timestamped version wins. Result is returned to client and loaded into BlockCache for future reads.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 6 · APACHE CASSANDRA
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="cassandra">
+      <span class="icon">👁️</span> Apache Cassandra
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      Cassandra is an open-source, distributed, wide-column NoSQL database. Originally developed at Facebook (2007) for inbox search, inspired by Google's BigTable data model and Amazon's Dynamo distribution model. Its defining feature: <strong>no single point of failure</strong>, ever.
+    </p>
+
+    <div class="callout info">
+      <strong>Origin Story:</strong>
+      <p>Avinash Lakshman &amp; Prashant Malik built Cassandra at Facebook for the inbox search feature. Facebook open-sourced it in 2008, it entered Apache Incubator in 2009, and became a top-level Apache project in 2010.</p>
+    </div>
+
+    <!-- Cassandra Ring Architecture (Interactive) -->
+    <div class="diagram-container" style="margin-top:1.5rem">
+      <h3>🏗️ Cassandra Ring Architecture <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Click a node to see what happens when it fails. Each node: ~1 TB capacity, ~3000 Tx/sec/core.</p>
+
+      <div style="display:flex;gap:2rem;align-items:center;flex-wrap:wrap">
+        <svg id="cassandra-ring" viewBox="0 0 320 320" width="300" height="300" style="flex-shrink:0">
+          <!-- Ring circle -->
+          <circle cx="160" cy="160" r="110" fill="none" stroke="#dee2e6" stroke-width="2" stroke-dasharray="8,4"/>
+          <!-- Center label -->
+          <text x="160" y="155" text-anchor="middle" fill="#c8390a" font-size="11" font-weight="bold">Cassandra</text>
+          <text x="160" y="170" text-anchor="middle" fill="#6c757d" font-size="9">Data Center / Ring</text>
+
+          <!-- Nodes at compass points + diagonals -->
+          <g class="ring-node" onclick="selectCassNode(0)" id="cnode-0">
+            <circle cx="160" cy="50" r="22" fill="#38a169" stroke="#fff" stroke-width="2"/>
+            <text x="160" y="46" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">NODE</text>
+            <text x="160" y="58" text-anchor="middle" fill="#fff" font-size="8">N1</text>
+          </g>
+          <g class="ring-node" onclick="selectCassNode(1)" id="cnode-1">
+            <circle cx="248" cy="93" r="22" fill="#38a169" stroke="#fff" stroke-width="2"/>
+            <text x="248" y="89" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">NODE</text>
+            <text x="248" y="101" text-anchor="middle" fill="#fff" font-size="8">N2</text>
+          </g>
+          <g class="ring-node" onclick="selectCassNode(2)" id="cnode-2">
+            <circle cx="270" cy="185" r="22" fill="#38a169" stroke="#fff" stroke-width="2"/>
+            <text x="270" y="181" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">NODE</text>
+            <text x="270" y="193" text-anchor="middle" fill="#fff" font-size="8">N3</text>
+          </g>
+          <g class="ring-node" onclick="selectCassNode(3)" id="cnode-3">
+            <circle cx="205" cy="257" r="22" fill="#38a169" stroke="#fff" stroke-width="2"/>
+            <text x="205" y="253" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">NODE</text>
+            <text x="205" y="265" text-anchor="middle" fill="#fff" font-size="8">N4</text>
+          </g>
+          <g class="ring-node" onclick="selectCassNode(4)" id="cnode-4">
+            <circle cx="115" cy="257" r="22" fill="#38a169" stroke="#fff" stroke-width="2"/>
+            <text x="115" y="253" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">NODE</text>
+            <text x="115" y="265" text-anchor="middle" fill="#fff" font-size="8">N5</text>
+          </g>
+          <g class="ring-node" onclick="selectCassNode(5)" id="cnode-5">
+            <circle cx="50" cy="185" r="22" fill="#38a169" stroke="#fff" stroke-width="2"/>
+            <text x="50" y="181" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">NODE</text>
+            <text x="50" y="193" text-anchor="middle" fill="#fff" font-size="8">N6</text>
+          </g>
+          <g class="ring-node" onclick="selectCassNode(6)" id="cnode-6">
+            <circle cx="72" cy="93" r="22" fill="#38a169" stroke="#fff" stroke-width="2"/>
+            <text x="72" y="89" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">NODE</text>
+            <text x="72" y="101" text-anchor="middle" fill="#fff" font-size="8">N7</text>
+          </g>
+        </svg>
+
+        <div style="flex:1;min-width:220px">
+          <div class="step-info" id="cass-node-info">
+            <div class="si-label">Cassandra Ring</div>
+            <strong>Peer-to-peer (leaderless)</strong> architecture. All nodes are equal — no primary/follower. Nodes gossip state to each other. Click any node to simulate failure.
+          </div>
+          <div style="margin-top:.8rem">
+            <div class="term-card green" style="margin-bottom:.6rem">
+              <div class="term-tag">Replication Factor (RF)</div>
+              <div class="term-name">Data Redundancy</div>
+              <ul style="font-size:.8rem">
+                <li>RF=1: each partition on 1 node</li>
+                <li>RF=2: each partition on 2 nodes</li>
+                <li>RF=3: industry standard (3 copies)</li>
+              </ul>
+            </div>
+            <div class="term-card blue">
+              <div class="term-tag">Gossip Protocol</div>
+              <div class="term-name">Node Communication</div>
+              <p style="font-size:.8rem">Each node periodically exchanges state information with 1–3 random peers. Within seconds, all nodes know the health of the full cluster.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cassandra Write/Read Path Interactive -->
+    <div class="diagram-container" style="margin-top:1.5rem">
+      <h3>⚡ Cassandra Write &amp; Read Paths <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:.8rem">Select a path to step through what happens inside a Cassandra node for every operation.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1rem">
+        <button class="diag-btn" onclick="showCassPath('write')">▶ Write Path</button>
+        <button class="diag-btn sec" onclick="showCassPath('read')">▶ Read Path</button>
+        <button class="diag-btn sec" onclick="showCassPath('coord')">🔀 Coordinator Flow</button>
+      </div>
+      <div id="cass-path-detail">
+        <div class="callout info"><strong>Select a path above</strong><p>Cassandra's write path is exceptionally fast because writes always go to memory first. The read path is more complex.</p></div>
+      </div>
+    </div>
+
+    <!-- LSM Tree explanation -->
+    <div class="term-grid" style="margin-top:1rem">
+      <div class="term-card red">
+        <div class="term-tag">Internal Structure</div>
+        <div class="term-name">Log-Structured Merge Tree (LSM)</div>
+        <p style="font-size:.82rem">Cassandra (and HBase) use an LSM-Tree, not a B-Tree like RDBMS. The key insight: <strong>never seek space to insert</strong> — always append. Writes are always sequential, making them 3× faster than MongoDB at scale.</p>
+        <ul style="font-size:.8rem;margin-top:.4rem">
+          <li><strong>Commit Log</strong>: append-only, durable WAL on disk</li>
+          <li><strong>Memtable</strong>: in-memory sorted write buffer</li>
+          <li><strong>SSTable</strong>: immutable sorted file flushed to disk</li>
+          <li><strong>Compaction</strong>: merges SSTables, removes tombstones</li>
+        </ul>
+      </div>
+      <div class="term-card teal">
+        <div class="term-tag">Consistency</div>
+        <div class="term-name">Tunable Consistency Levels</div>
+        <p style="font-size:.82rem">Unlike traditional DBs with fixed consistency, Cassandra lets you choose per query:</p>
+        <ul style="font-size:.8rem;margin-top:.4rem">
+          <li><strong>ONE</strong>: fastest, acknowledges from 1 replica (risk: stale data)</li>
+          <li><strong>QUORUM</strong>: majority of replicas (RF/2+1) — balanced</li>
+          <li><strong>ALL</strong>: all replicas must respond — slowest, strongest</li>
+          <li><strong>LOCAL_QUORUM</strong>: quorum within local data center</li>
+        </ul>
+        <p style="font-size:.78rem;color:var(--muted);margin-top:.4rem">Rule: W + R &gt; RF guarantees strong consistency (e.g., QUORUM+QUORUM with RF=3)</p>
+      </div>
+      <div class="term-card purple">
+        <div class="term-tag">Recovery</div>
+        <div class="term-name">Hinted Handoff &amp; Repair</div>
+        <p style="font-size:.82rem">When a node is down during a write, the coordinator stores a "hint" and forwards the write when the node comes back — no data loss. <code>nodetool repair</code> runs Merkle-tree reconciliation to fix any divergence between replicas.</p>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 7 · CQL
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="cql">
+      <span class="icon">💬</span> Cassandra Query Language (CQL)
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      CQL looks like SQL but is NOT SQL. It is an abstraction layer designed to feel familiar. Under the hood, the data model is fundamentally different — the schema must be designed around your query patterns, not around relationships.
+    </p>
+
+    <div class="compare-wrapper">
+      <table class="compare">
+        <thead><tr><th>CQL (Cassandra)</th><th>SQL (MySQL / Oracle)</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>INSERT INTO users (first_name, last_name, display_name)<br>VALUES ('LeBron','James','KingJames');</code></td>
+            <td><code>INSERT INTO users (first_name, last_name, display_name)<br>VALUES ('LeBron', 'James', 'KingJames');</code></td>
+          </tr>
+          <tr>
+            <td><code>SELECT * FROM users;</code></td>
+            <td><code>SELECT * FROM users;</code></td>
+          </tr>
+          <tr>
+            <td><code>UPDATE users SET state='TX'<br>WHERE user_uuid=&lt;uuid&gt;;</code></td>
+            <td><code>UPDATE users SET status='C'<br>WHERE age &gt; 25;</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout warn" style="margin-top:1rem">
+      <strong>CQL Limitations — Why Cassandra is NOT suitable for analytics:</strong>
+      <p>No aggregations (MAX, MIN, AVG), no GROUP BY / HAVING, no JOINs, no OR queries, no wildcard queries, no UNION / INTERSECTION. Filtering on non-partition-key columns requires ALLOW FILTERING (dangerous on large clusters).</p>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 8 · DATA PARTITIONING
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="partitioning">
+      <span class="icon">🔀</span> Data Partitioning in Cassandra
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      Partitioning is the foundation of Cassandra's scalability. The <strong>partition key</strong> determines which node(s) store a row. The <strong>clustering columns</strong> determine the order of rows within a partition.
+    </p>
+
+    <div class="code-block">
+      <div class="cb-label">CQL — Creating a Table with Partition Key + Clustering Column</div>
+<span class="kw">CREATE TABLE</span> learn_cassandra.users_by_country (
+    country    <span class="cls">text</span>,      <span class="cm">-- ← partition key: determines which node holds this row</span>
+    user_email <span class="cls">text</span>,      <span class="cm">-- ← clustering column: orders rows within partition</span>
+    first_name <span class="cls">text</span>,
+    last_name  <span class="cls">text</span>,
+    age        <span class="cls">smallint</span>,
+    <span class="kw">PRIMARY KEY</span> ((<span class="op">country</span>), user_email)
+);
+
+<span class="cm">-- Insert data</span>
+<span class="kw">INSERT INTO</span> learn_cassandra.users_by_country (country, user_email, first_name, last_name, age)
+<span class="kw">VALUES</span> (<span class="str">'US'</span>, <span class="str">'john@email.com'</span>, <span class="str">'John'</span>, <span class="str">'Wick'</span>, <span class="num">55</span>);
+
+<span class="cm">-- Efficient query: hits one partition (country = partition key)</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> learn_cassandra.users_by_country
+<span class="kw">WHERE</span> country = <span class="str">'UK'</span>;
+
+<span class="cm">-- DANGEROUS: forces scan of ALL partitions on ALL nodes</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> learn_cassandra.users_by_country
+<span class="kw">WHERE</span> age = <span class="num">26</span> <span class="kw">ALLOW FILTERING</span>;   <span class="cm">-- ← avoid on large clusters</span>
+    </div>
+
+    <!-- Partition visualization -->
+    <div class="diagram-container" style="margin-top:1rem">
+      <h3>🏗️ How Partitions Map to Nodes</h3>
+      <div class="partition-demo">
+        <div class="partition-box">
+          <div class="pb-header">Partition 1 — country = "US"</div>
+          <table>
+            <tr class="pk-highlight"><td>US</td><td>john@email.com</td><td>John Wick, 55</td></tr>
+          </table>
+          <div style="font-size:.75rem;color:var(--muted);padding:.4rem .8rem">→ stored on Cassandra Node 1</div>
+        </div>
+        <div class="partition-box">
+          <div class="pb-header">Partition 2 — country = "UK"</div>
+          <table>
+            <tr class="pk-highlight"><td>UK</td><td>alice@email.com</td><td>Alice Brown, 26</td></tr>
+            <tr class="pk-highlight"><td>UK</td><td>bob@email.com</td><td>Bob Sandler, 23</td></tr>
+            <tr class="pk-highlight"><td>UK</td><td>peter@email.com</td><td>Peter Clark, 65</td></tr>
+          </table>
+          <div style="font-size:.75rem;color:var(--muted);padding:.4rem .8rem">→ stored on Cassandra Node 2 (sorted by user_email)</div>
+        </div>
+      </div>
+      <div class="callout tip" style="margin-top:.8rem">
+        <strong>Key insight:</strong>
+        <p>Rows with the same partition key (e.g., country="UK") always live on the same node(s). This makes queries by partition key extremely fast — the coordinator only contacts 1 node. Queries without the partition key must fan out to ALL nodes — expensive!</p>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 9 · GRAPH DATABASES & NEO4J
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="graph-neo4j">
+      <span class="icon">🕸️</span> Graph Databases &amp; Neo4j
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      Graph databases model data as a network of <strong>nodes</strong> (entities) and <strong>edges</strong> (relationships). They excel at traversal queries that would require expensive recursive JOINs in SQL — social networks, fraud detection, recommendation engines, knowledge graphs.
+    </p>
+
+    <div class="term-grid">
+      <div class="term-card purple">
+        <div class="term-tag">Graph Concept</div>
+        <div class="term-name">Nodes (Vertices)</div>
+        <p>Represent entities (Person, City, Restaurant). Can have <strong>labels</strong> (zero, one, or many). Store properties as key-value pairs in curly braces.</p>
+      </div>
+      <div class="term-card purple">
+        <div class="term-tag">Graph Concept</div>
+        <div class="term-name">Relationships (Edges)</div>
+        <p>Named, directed connections between nodes. <code>[:IS_FRIEND_OF]</code>, <code>[:LIKES]</code>, <code>[:WORKS_FOR]</code>. Each has a start node, end node, type, and optional properties.</p>
+      </div>
+      <div class="term-card">
+        <div class="term-tag">Neo4j</div>
+        <div class="term-name">Cypher Query Language</div>
+        <p>Neo4j's declarative pattern-matching language. ASCII-art syntax: <code>(a)-[:KNOWS]->(b)</code>. Schema is optional. Indexes on node properties supported.</p>
+      </div>
+    </div>
+
+    <!-- Neo4j Interactive Diagram -->
+    <div class="diagram-container" style="margin-top:1rem">
+      <h3>🏗️ Neo4j Graph — Social + Restaurant Network <span class="diag-badge">INTERACTIVE</span></h3>
+      <p style="font-size:.85rem;color:var(--muted);margin-bottom:1rem">Click a node to see its properties and relationships.</p>
+      <div style="display:flex;gap:2rem;align-items:center;flex-wrap:wrap">
+        <svg id="neo4j-graph" viewBox="0 0 400 280" width="380" height="280" style="flex-shrink:0;cursor:pointer">
+          <!-- Edges -->
+          <line x1="200" y1="140" x2="320" y2="70"  stroke="#dee2e6" stroke-width="2"/><text x="265" y="95"  font-size="9" fill="#6c757d">IS_FRIEND</text>
+          <line x1="200" y1="140" x2="320" y2="210" stroke="#dee2e6" stroke-width="2"/><text x="265" y="185" font-size="9" fill="#6c757d">IS_FRIEND</text>
+          <line x1="200" y1="140" x2="80"  y2="210" stroke="#dee2e6" stroke-width="2"/><text x="110" y="185" font-size="9" fill="#6c757d">IS_FRIEND</text>
+          <line x1="80"  y1="210" x2="80"  y2="80"  stroke="#dee2e6" stroke-width="2"/><text x="30"  y="145" font-size="9" fill="#6c757d">LIKES</text>
+          <line x1="320" y1="70"  x2="80"  y2="80"  stroke="#dee2e6" stroke-width="2"/><text x="175" y="58"  font-size="9" fill="#6c757d">LIKES</text>
+          <line x1="80"  y1="80"  x2="200" y2="140" stroke="#dee2e6" stroke-width="2" stroke-dasharray="4,3"/>
+          <line x1="80"  y1="80"  x2="200" y2="250" stroke="#dee2e6" stroke-width="2"/><text x="100" y="225" font-size="9" fill="#6c757d">SERVES</text>
+          <!-- Nodes -->
+          <g class="ring-node" onclick="selectNeo(this,'Andreas','Person','Likes: Sushi, iSushi | Friends: Michael, Philip, Emil')">
+            <circle cx="200" cy="140" r="22" fill="#f6ad55" stroke="#fff" stroke-width="2"/>
+            <text x="200" y="136" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">Person</text>
+            <text x="200" y="148" text-anchor="middle" fill="#fff" font-size="8">Andreas</text>
+          </g>
+          <g class="ring-node" onclick="selectNeo(this,'Michael','Person','Friends: Andreas, Philip, Emil | Likes: iSushi')">
+            <circle cx="320" cy="70"  r="22" fill="#f6ad55" stroke="#fff" stroke-width="2"/>
+            <text x="320" y="66"  text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">Person</text>
+            <text x="320" y="78"  text-anchor="middle" fill="#fff" font-size="8">Michael</text>
+          </g>
+          <g class="ring-node" onclick="selectNeo(this,'Philip','Person','Friends: Michael, Emil | Located in: New York')">
+            <circle cx="320" cy="210" r="22" fill="#f6ad55" stroke="#fff" stroke-width="2"/>
+            <text x="320" y="206" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">Person</text>
+            <text x="320" y="218" text-anchor="middle" fill="#fff" font-size="8">Philip</text>
+          </g>
+          <g class="ring-node" onclick="selectNeo(this,'Emil','Person','Friends: Philip | Located in: New York')">
+            <circle cx="80"  cy="210" r="22" fill="#f6ad55" stroke="#fff" stroke-width="2"/>
+            <text x="80"  y="206" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">Person</text>
+            <text x="80"  y="218" text-anchor="middle" fill="#fff" font-size="8">Emil</text>
+          </g>
+          <g class="ring-node" onclick="selectNeo(this,'iSushi','Restaurant','Cuisine: Sushi | Located in: New York | Liked by: Michael, Andreas')">
+            <circle cx="80"  cy="80"  r="22" fill="#68d391" stroke="#fff" stroke-width="2"/>
+            <text x="80"  y="76"  text-anchor="middle" fill="#fff" font-size="8" font-weight="bold">Restaurant</text>
+            <text x="80"  y="88"  text-anchor="middle" fill="#fff" font-size="8">iSushi</text>
+          </g>
+          <g class="ring-node" onclick="selectNeo(this,'New York','City','Population: 8.3M | Has restaurants: iSushi, ZushiZam')">
+            <circle cx="200" cy="250" r="22" fill="#63b3ed" stroke="#fff" stroke-width="2"/>
+            <text x="200" y="246" text-anchor="middle" fill="#fff" font-size="9" font-weight="bold">City</text>
+            <text x="200" y="258" text-anchor="middle" fill="#fff" font-size="8">New York</text>
+          </g>
+        </svg>
+        <div style="flex:1;min-width:200px">
+          <div class="step-info" id="neo4j-info">
+            <div class="si-label">Graph Node</div>
+            Click any node in the graph to see its properties and relationships.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Neo4j Cypher code -->
+    <div class="code-block" style="margin-top:1rem">
+      <div class="cb-label">Cypher — Creating Nodes & Relationships</div>
+<span class="cm">-- Create employee nodes (node variable : Label {properties})</span>
+<span class="kw">CREATE</span> (e1: <span class="cls">EMPLOYEE</span> {Empid: <span class="str">'1'</span>, Lname: <span class="str">'Smith'</span>, Fname: <span class="str">'John'</span>, Minit: <span class="str">'B'</span>})
+<span class="kw">CREATE</span> (e2: <span class="cls">EMPLOYEE</span> {Empid: <span class="str">'2'</span>, Lname: <span class="str">'Wong'</span>, Fname: <span class="str">'Franklin'</span>})
+<span class="kw">CREATE</span> (d1: <span class="cls">DEPARTMENT</span> {Dno: <span class="str">'5'</span>, Dname: <span class="str">'Research'</span>})
+
+<span class="cm">-- Create relationships</span>
+<span class="kw">CREATE</span> (e1)-[:<span class="cls">WORKS_FOR</span>]-&gt;(d1)
+<span class="kw">CREATE</span> (d1)-[:<span class="cls">MANAGED_BY</span>]-&gt;(e2)
+
+<span class="cm">-- Query: find friends-of-friends who like Sushi restaurants</span>
+<span class="kw">MATCH</span> (p:<span class="cls">Person</span>)-[:<span class="cls">IS_FRIEND_OF</span>]-&gt;(friend)-[:<span class="cls">LIKES</span>]-&gt;(r:<span class="cls">Restaurant</span>)
+<span class="kw">WHERE</span> r.cuisine = <span class="str">'Sushi'</span>
+<span class="kw">RETURN</span> p.name, friend.name, r.name
+    </div>
+
+    <!-- More Cypher: advanced patterns -->
+    <h2 class="sub-title">Neo4j — Property Graph Model &amp; Cypher Patterns</h2>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      Neo4j uses the <strong>Labeled Property Graph</strong> model. Every node and relationship can carry any number of key-value properties. The power is in traversal — queries that would need 5 recursive JOINs in SQL are a single MATCH pattern in Cypher.
+    </p>
+
+    <div class="term-grid">
+      <div class="term-card purple">
+        <div class="term-tag">Architecture</div>
+        <div class="term-name">Native Graph Storage</div>
+        <p style="font-size:.82rem">Neo4j uses <strong>index-free adjacency</strong>: every node stores direct pointers to its relationships on disk. Traversing one hop = following a pointer — O(1) regardless of graph size. RDBMS JOIN cost grows with table size; Neo4j traversal cost does not.</p>
+      </div>
+      <div class="term-card">
+        <div class="term-tag">Use Case 1</div>
+        <div class="term-name">Social Networks</div>
+        <p style="font-size:.82rem">"Find all users within 3 degrees of separation from Alice who have not yet connected." A query that takes minutes in SQL returns in milliseconds with Cypher pattern matching.</p>
+      </div>
+      <div class="term-card teal">
+        <div class="term-tag">Use Case 2</div>
+        <div class="term-name">Fraud Detection</div>
+        <p style="font-size:.82rem">Multiple accounts sharing the same phone number, address, or device — connected via shared properties. Graph traversal instantly surfaces suspicious rings that relational queries miss.</p>
+      </div>
+      <div class="term-card green">
+        <div class="term-tag">Use Case 3</div>
+        <div class="term-name">Recommendation Engine</div>
+        <p style="font-size:.82rem">"Users who bought X also bought Y." Find items connected through shared purchase patterns: <code>(user)-[:BOUGHT]->(item)<-[:BOUGHT]-(other_user)-[:BOUGHT]->(rec)</code>.</p>
+      </div>
+    </div>
+
+    <div class="code-block" style="margin-top:1rem">
+      <div class="cb-label">Cypher — Full Cheatsheet of Essential Patterns</div>
+<span class="cm">-- ① MATCH: find patterns (the core of Cypher)</span>
+<span class="kw">MATCH</span> (n:<span class="cls">Person</span> {name: <span class="str">'Alice'</span>})
+<span class="kw">RETURN</span> n.name, n.age
+
+<span class="cm">-- ② All direct friends of Alice</span>
+<span class="kw">MATCH</span> (alice:<span class="cls">Person</span> {name: <span class="str">'Alice'</span>})-[:<span class="cls">IS_FRIEND_OF</span>]-(friend)
+<span class="kw">RETURN</span> friend.name
+
+<span class="cm">-- ③ Variable-length path: friends up to 3 hops away</span>
+<span class="kw">MATCH</span> (alice:<span class="cls">Person</span> {name: <span class="str">'Alice'</span>})-[:<span class="cls">IS_FRIEND_OF</span>*1..3]-(person)
+<span class="kw">RETURN</span> <span class="fn">DISTINCT</span> person.name
+
+<span class="cm">-- ④ Shortest path between Alice and Bob</span>
+<span class="kw">MATCH</span> p = <span class="fn">shortestPath</span>(
+  (alice:<span class="cls">Person</span> {name:<span class="str">'Alice'</span>})-[*]-(bob:<span class="cls">Person</span> {name:<span class="str">'Bob'</span>})
+)
+<span class="kw">RETURN</span> <span class="fn">length</span>(p) <span class="kw">AS</span> degrees_of_separation
+
+<span class="cm">-- ⑤ Recommendation: items bought by people who bought the same item as me</span>
+<span class="kw">MATCH</span> (me:<span class="cls">Person</span> {name:<span class="str">'Alice'</span>})-[:<span class="cls">BOUGHT</span>]-&gt;(item)&lt;-[:<span class="cls">BOUGHT</span>]-(other)
+     ,(other)-[:<span class="cls">BOUGHT</span>]-&gt;(rec)
+<span class="kw">WHERE</span> <span class="fn">NOT</span> (me)-[:<span class="cls">BOUGHT</span>]-&gt;(rec)
+<span class="kw">RETURN</span> rec.name, <span class="fn">count</span>(other) <span class="kw">AS</span> score
+<span class="kw">ORDER BY</span> score <span class="kw">DESC LIMIT</span> <span class="num">5</span>
+
+<span class="cm">-- ⑥ OPTIONAL MATCH (like LEFT JOIN — returns null if no match)</span>
+<span class="kw">MATCH</span> (p:<span class="cls">Person</span>)
+<span class="kw">OPTIONAL MATCH</span> (p)-[:<span class="cls">HAS_DOG</span>]-&gt;(dog)
+<span class="kw">RETURN</span> p.name, dog.name   <span class="cm">-- people without dogs: dog.name = null</span>
+
+<span class="cm">-- ⑦ Update a node property (SET)</span>
+<span class="kw">MATCH</span> (p:<span class="cls">Person</span> {name: <span class="str">'Alice'</span>})
+<span class="kw">SET</span> p.city = <span class="str">'Heidelberg'</span>
+<span class="kw">RETURN</span> p
+
+<span class="cm">-- ⑧ Delete a node and all its relationships</span>
+<span class="kw">MATCH</span> (p:<span class="cls">Person</span> {name: <span class="str">'Alice'</span>})
+<span class="kw">DETACH DELETE</span> p
+    </div>
+
+    <div class="callout tip">
+      <strong>Cypher vs SQL mental model:</strong>
+      <p>In SQL you think in tables and JOINs. In Cypher you think in <em>patterns</em>. <code>(a)-[:R]->(b)</code> is a pattern — it matches any node <code>a</code> connected to <code>b</code> via relationship type <code>R</code>. Chain multiple patterns to describe complex graph traversals in a single readable expression.</p>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         SECTION 10 · DATABASE COMPARISON
+    ══════════════════════════════════════════ -->
+    <div class="section-title" id="db-comparison">
+      <span class="icon">⚖️</span> When to Use Which Database
+    </div>
+
+    <p style="font-size:.93rem;color:#444;margin-bottom:1rem">
+      No single database fits all use cases. The decision tree below summarises the key trade-offs discussed in this lecture.
+    </p>
+
+    <!-- Interactive comparison switcher -->
+    <div class="diagram-container">
+      <h3>📊 NoSQL Database Comparison <span class="diag-badge">INTERACTIVE</span></h3>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem">
+        <button class="diag-btn" onclick="showDbCompare('all')">All</button>
+        <button class="diag-btn sec" onclick="showDbCompare('write')">Write-Heavy</button>
+        <button class="diag-btn sec" onclick="showDbCompare('read')">Read-Heavy</button>
+        <button class="diag-btn sec" onclick="showDbCompare('analytics')">Analytics</button>
+      </div>
+      <div class="compare-wrapper">
+        <table class="compare" id="db-compare-table">
+          <thead>
+            <tr>
+              <th>Database</th>
+              <th>Type</th>
+              <th>Best For</th>
+              <th>Write Speed</th>
+              <th>Query Power</th>
+              <th>Scalability</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-category="write read">
+              <td><strong>Redis</strong></td>
+              <td><span class="db-tag kv">Key-Value</span></td>
+              <td>Cache, sessions, rate-limiting, pub/sub</td>
+              <td class="win">Microseconds</td>
+              <td class="lose">GET/SET only</td>
+              <td class="win">Cluster mode</td>
+            </tr>
+            <tr data-category="write read">
+              <td><strong>HBase</strong></td>
+              <td><span class="db-tag col">Wide-Column</span></td>
+              <td>Hadoop investment, fast lookups, sparse data</td>
+              <td class="win">Fast</td>
+              <td class="dim">Limited (Scan/Get)</td>
+              <td class="win">Hadoop cluster</td>
+            </tr>
+            <tr data-category="write">
+              <td><strong>Cassandra</strong></td>
+              <td><span class="db-tag col">Wide-Column</span></td>
+              <td>IoT / time-series, known queries upfront</td>
+              <td class="win">3× faster than MongoDB</td>
+              <td class="lose">CQL, no aggregation</td>
+              <td class="win">Linear scale</td>
+            </tr>
+            <tr data-category="read write">
+              <td><strong>MongoDB</strong></td>
+              <td><span class="db-tag doc">Document</span></td>
+              <td>Flexible schema, balanced read/write</td>
+              <td>Fast</td>
+              <td class="win">Rich query API</td>
+              <td class="win">Sharding</td>
+            </tr>
+            <tr data-category="analytics">
+              <td><strong>Neo4j</strong></td>
+              <td><span class="db-tag graph">Graph</span></td>
+              <td>Social networks, recommendations, fraud</td>
+              <td class="dim">Moderate</td>
+              <td class="win">Cypher traversal</td>
+              <td class="dim">Moderate</td>
+            </tr>
+            <tr data-category="analytics">
+              <td><strong>RDBMS</strong> (MySQL)</td>
+              <td><span class="db-tag doc">Relational</span></td>
+              <td>OLTP transactions, complex joins</td>
+              <td class="dim">Slower at scale</td>
+              <td class="win">Full SQL</td>
+              <td class="lose">Vertical mainly</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="compare-wrapper" style="margin-top:1rem">
+      <table class="compare">
+        <thead><tr><th>Use Case</th><th>Recommended DB</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td>Shopping cart / session data</td><td class="win">Redis</td><td>Sub-ms reads, TTL support, in-memory speed</td></tr>
+          <tr><td>IoT sensor readings (billions)</td><td class="win">Cassandra</td><td>Append-only writes, time-series partition design</td></tr>
+          <tr><td>Facebook-style social graph</td><td class="win">Neo4j</td><td>Traversal queries: "friends of friends" in ms</td></tr>
+          <tr><td>Content management (variable fields)</td><td class="win">MongoDB</td><td>Flexible document schema, rich queries</td></tr>
+          <tr><td>Hadoop-based analytics pipeline</td><td class="win">HBase</td><td>Native HDFS integration, column family scans</td></tr>
+          <tr><td>Financial transactions (ACID)</td><td class="win">PostgreSQL/MySQL</td><td>Full ACID, joins, row-level locking</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+
+    <!-- ══════════════════════════════════════════
+         HANDS-ON LAB
+    ══════════════════════════════════════════ -->
+    <div class="lecture-divider" id="lab">
+      <div class="ld-num">🔬</div>
+      <h2>Hands-On Lab — Wide-Column &amp; Key-Value Databases</h2>
+      <p>Build a real IoT sensor data pipeline using Redis for real-time caching, Cassandra for durable time-series storage, and Neo4j for a social graph.</p>
+    </div>
+
+    <!-- Prerequisites -->
+    <div class="phase-card" style="border-left:4px solid var(--srh-orange)">
+      <div class="phase-header">
+        <div class="phase-num blue">📋</div>
+        <div>
+          <div class="phase-title">One-Time Setup — Python Environment</div>
+          <div class="phase-subtitle">Run once per VM · ~5 minutes · installs Docker + Python libraries</div>
+        </div>
+      </div>
+      <p style="font-size:.88rem;color:#444;margin-bottom:.8rem">The setup script creates a Python virtual environment in <code>~/wide-column-lab/</code>, starts Redis, Cassandra, and Neo4j Docker containers, and writes all lab scripts as ready-to-run Python files.</p>
+      <div class="code-block">
+        <div class="cb-label">YOUR TERMINAL — One-time setup (run once per VM)</div>
+<span class="cm"># The script is in the lab materials folder. Run it once:</span>
+bash wide_column_setup.sh
+
+<span class="cm"># The script installs:</span>
+<span class="cm">#   docker.io, python3-venv, pip  (system packages via apt)</span>
+<span class="cm">#   redis, cassandra-driver, neo4j  (Python libraries via pip)</span>
+<span class="cm"># Starts containers: redis-lab (port 6379), cass-lab (port 9042), neo4j-lab (7474/7687)</span>
+<span class="cm"># Creates: ~/wide-column-lab/  with venv/ and all Python scripts</span>
+      </div>
+      <div class="term-grid" style="margin-top:.8rem">
+        <div class="term-card green">
+          <div class="term-tag">Redis</div>
+          <div class="term-name">redis_lab.py</div>
+          <p style="font-size:.82rem">Connects via <code>redis.Redis(host='localhost', port=6379)</code> (redis-py library). No manual <code>redis-cli</code> needed.</p>
+        </div>
+        <div class="term-card blue">
+          <div class="term-tag">Cassandra</div>
+          <div class="term-name">cassandra_lab.py</div>
+          <p style="font-size:.82rem">Connects via <code>cassandra.cluster.Cluster(['127.0.0.1'])</code>. No <code>cqlsh</code> prompt needed.</p>
+        </div>
+        <div class="term-card">
+          <div class="term-tag">Neo4j</div>
+          <div class="term-name">neo4j_lab.py</div>
+          <p style="font-size:.82rem">Connects via <code>neo4j.GraphDatabase.driver('bolt://localhost:7687')</code>. No browser login needed.</p>
+        </div>
+      </div>
+      <div class="callout info" style="margin-top:.8rem">
+        <strong>🖥️ Running scripts — always from <code>~/wide-column-lab/</code>:</strong>
+        <div class="code-block" style="margin-top:.5rem">
+          <div class="cb-label">YOUR TERMINAL — running lab scripts</div>
+cd ~/wide-column-lab
+
+bash lab.sh check_setup.py        <span class="cm"># verify environment + containers</span>
+bash lab.sh redis_lab.py          <span class="cm"># Part 1: Redis KV store</span>
+bash lab.sh cassandra_lab.py      <span class="cm"># Part 2: Cassandra time-series</span>
+bash lab.sh neo4j_lab.py          <span class="cm"># Part 3: Neo4j collaboration graph</span>
+bash lab.sh wide_column_lab.py    <span class="cm"># Full pipeline — all three databases</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lab Overview table -->
+    <div class="compare-wrapper" style="margin-bottom:1.5rem">
+      <table class="compare">
+        <thead><tr><th>Part</th><th>Tool</th><th>Where to Execute</th><th>Objective</th><th>Time</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Part 1</strong></td><td>Redis</td><td><code>bash lab.sh redis_lab.py</code></td><td>Cache sensor readings; TTL; sorted sets</td><td>25 min</td></tr>
+          <tr><td><strong>Part 2</strong></td><td>Cassandra</td><td><code>bash lab.sh cassandra_lab.py</code></td><td>Design time-series table; CQL CRUD</td><td>35 min</td></tr>
+          <tr><td><strong>Part 3</strong></td><td>Neo4j</td><td><code>bash lab.sh neo4j_lab.py</code></td><td>Build a social graph; Cypher traversals</td><td>25 min</td></tr>
+          <tr><td><strong>Part 4</strong></td><td>Cassandra</td><td><code>bash lab.sh cassandra_lab.py</code></td><td>Schema design challenge</td><td>15 min</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Lab Scenario -->
+    <div class="callout info">
+      <strong>Lab Scenario:</strong>
+      <p>You are a data engineer at a smart city startup. Your system receives temperature and humidity readings from sensors distributed across Heidelberg. You need to: (1) cache the latest reading per sensor in Redis for a live dashboard, (2) store the full history in Cassandra for analytics, and (3) model the city's researcher collaboration network in Neo4j.</p>
+    </div>
+
+    <div class="compare-wrapper" style="margin-bottom:1.5rem">
+      <table class="compare">
+        <thead><tr><th>Part</th><th>Tool</th><th>Objective</th><th>Est. Time</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Part 1</strong></td><td>Redis (Docker)</td><td>Cache latest sensor readings; implement TTL-based expiry</td><td>20 min</td></tr>
+          <tr><td><strong>Part 2</strong></td><td>Cassandra (Docker)</td><td>Design a time-series table; insert &amp; query sensor history</td><td>30 min</td></tr>
+          <tr><td><strong>Part 3</strong></td><td>Neo4j (Docker)</td><td>Build researcher collaboration graph; Cypher traversals</td><td>25 min</td></tr>
+          <tr><td><strong>Part 4</strong></td><td>Schema Design</td><td>Redesign a bad schema into an efficient Cassandra partition model</td><td>15 min</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- PART 1: REDIS -->
+    <div class="phase-divider" id="lab-redis">Part 1 — Redis: Real-Time Sensor Cache</div>
+
+    <div class="callout info" style="margin-bottom:1rem">
+      <strong>🖥️ Where to execute Part 1:</strong> Open a terminal and run <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh redis_lab.py</code>. The script connects to the Redis container automatically via Python (redis-py) and runs all sensor caching operations, printing the results. The commands below show the equivalent Redis operations the script performs.
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num blue">1</div>
+        <div>
+          <div class="phase-title">Run the Redis Lab Script</div>
+          <div class="phase-subtitle">Python connects to Redis container via redis-py library</div>
+        </div>
+      </div>
+      <ol class="phase-steps">
+        <li><strong>Open a terminal</strong> and navigate to the lab folder: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">cd ~/wide-column-lab</code></li>
+        <li>Run the Redis lab script: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">bash lab.sh redis_lab.py</code> — the script activates the venv and connects to the Redis container automatically</li>
+        <li>Verify the script prints <strong>PONG</strong> from the connection test, then proceeds with sensor data operations</li>
+        <li>All Redis operations in steps 2 and 3 below are performed by the script — the code blocks show the operations for reference</li>
+      </ol>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num">2</div>
+        <div>
+          <div class="phase-title">Store &amp; Retrieve Sensor Readings</div>
+          <div class="phase-subtitle">Use Hashes to model each sensor's latest state</div>
+        </div>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">redis_lab.py — Sensor Data (operations via redis-py)</div>
+<span class="cm"># Store latest reading for sensor HD-001 (Marktplatz, Heidelberg)</span>
+<span class="kw">HSET</span> <span class="str">sensor:HD-001:latest</span>
+     location  <span class="str">"Marktplatz"</span>
+     temp_c    <span class="str">"22.5"</span>
+     humidity  <span class="str">"65"</span>
+     timestamp <span class="str">"2024-10-01T14:30:00Z"</span>
+
+<span class="cm"># Store a second sensor</span>
+<span class="kw">HSET</span> <span class="str">sensor:HD-002:latest</span> location <span class="str">"Bismarckplatz"</span> temp_c <span class="str">"21.0"</span> humidity <span class="str">"70"</span> timestamp <span class="str">"2024-10-01T14:31:00Z"</span>
+
+<span class="cm"># Retrieve all fields for a sensor</span>
+<span class="kw">HGETALL</span> <span class="str">sensor:HD-001:latest</span>
+
+<span class="cm"># Retrieve a specific field</span>
+<span class="kw">HGET</span> <span class="str">sensor:HD-001:latest</span> temp_c
+
+<span class="cm"># Set TTL (expire in 5 minutes — stale cache)</span>
+<span class="kw">EXPIRE</span> <span class="str">sensor:HD-001:latest</span> <span class="num">300</span>
+<span class="kw">TTL</span>    <span class="str">sensor:HD-001:latest</span>    <span class="cm">-- check remaining seconds</span>
+
+<span class="cm"># Sorted set: leaderboard of hottest sensors</span>
+<span class="kw">ZADD</span> <span class="str">sensors:by_temp</span> <span class="num">22.5</span> <span class="str">"HD-001"</span>
+<span class="kw">ZADD</span> <span class="str">sensors:by_temp</span> <span class="num">21.0</span> <span class="str">"HD-002"</span>
+<span class="kw">ZADD</span> <span class="str">sensors:by_temp</span> <span class="num">24.1</span> <span class="str">"HD-003"</span>
+
+<span class="cm"># Get top 3 hottest sensors (highest score = highest temp)</span>
+<span class="kw">ZREVRANGE</span> <span class="str">sensors:by_temp</span> <span class="num">0</span> <span class="num">2</span> <span class="kw">WITHSCORES</span>
+      </div>
+      <div class="expected-box">
+        <div class="eb-label">Expected Output (HGETALL)</div>
+        1) "location" 2) "Marktplatz" 3) "temp_c" 4) "22.5" 5) "humidity" 6) "65" 7) "timestamp" 8) "2024-10-01T14:30:00Z"
+      </div>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num green">3</div>
+        <div>
+          <div class="phase-title">Challenge: Alert Counter with INCR</div>
+          <div class="phase-subtitle">Implement an atomic alert counter — no race conditions</div>
+        </div>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">redis_lab.py — Atomic Counters (operations via redis-py)</div>
+<span class="cm"># Initialise alert counter for a sensor</span>
+<span class="kw">SET</span> <span class="str">sensor:HD-001:alerts</span> <span class="num">0</span>
+
+<span class="cm"># Increment when temp exceeds threshold (safe across concurrent requests)</span>
+<span class="kw">INCR</span> <span class="str">sensor:HD-001:alerts</span>   <span class="cm">-- returns 1</span>
+<span class="kw">INCR</span> <span class="str">sensor:HD-001:alerts</span>   <span class="cm">-- returns 2</span>
+<span class="kw">GET</span>  <span class="str">sensor:HD-001:alerts</span>   <span class="cm">-- "2"</span>
+
+<span class="cm"># Reset counter at midnight</span>
+<span class="kw">SET</span>    <span class="str">sensor:HD-001:alerts</span> <span class="num">0</span>
+<span class="kw">EXPIREAT</span> <span class="str">sensor:HD-001:alerts</span> <span class="num">1727823600</span>  <span class="cm">-- Unix timestamp for midnight</span>
+      </div>
+      <div class="callout tip">
+        <strong>Why INCR and not GET + SET?</strong>
+        <p>INCR is atomic at the Redis level. If two web servers both read 5 and try to write 6, one write is lost. INCR guarantees no race condition — it always increments the actual current value.</p>
+      </div>
+    </div>
+
+    <!-- PART 2: CASSANDRA -->
+    <div class="phase-divider" id="lab-cassandra">Part 2 — Cassandra: Time-Series Sensor History</div>
+
+    <div class="callout info" style="margin-bottom:1rem">
+      <strong>🖥️ Where to execute Part 2:</strong> Open a terminal and run <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh cassandra_lab.py</code>. The script connects to Cassandra via Python (cassandra-driver), creates the keyspace and table, inserts data, and runs the queries automatically. No <code>cqlsh</code> prompt needed. The CQL blocks below show the operations being performed.
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num blue">1</div>
+        <div>
+          <div class="phase-title">Run the Cassandra Lab Script</div>
+          <div class="phase-subtitle">Python connects to Cassandra container via cassandra-driver</div>
+        </div>
+      </div>
+      <ol class="phase-steps">
+        <li><strong>Open a terminal</strong> and navigate to the lab folder: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">cd ~/wide-column-lab</code></li>
+        <li>Run: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">bash lab.sh cassandra_lab.py</code> — wait for Cassandra to be ready (~30–40 s); the script retries automatically</li>
+        <li>The script creates the <code>smart_city</code> keyspace, the <code>sensor_readings</code> table, inserts data, and runs queries — results are printed to the terminal</li>
+        <li>The CQL code in step 2 below shows the exact queries the script executes</li>
+      </ol>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num">2</div>
+        <div>
+          <div class="phase-title">Create Keyspace &amp; Time-Series Table</div>
+          <div class="phase-subtitle">Design the partition key around your query pattern</div>
+        </div>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">cassandra_lab.py — Keyspace, Table Creation, Data Insertion (via cassandra-driver)</div>
+<span class="cm">-- Create a keyspace (like a database in RDBMS)</span>
+<span class="kw">CREATE KEYSPACE</span> smart_city
+<span class="kw">WITH</span> replication = {<span class="str">'class'</span>: <span class="str">'SimpleStrategy'</span>, <span class="str">'replication_factor'</span>: <span class="num">1</span>};
+
+<span class="kw">USE</span> smart_city;
+
+<span class="cm">-- Design: query = "give me all readings for sensor X on date Y"
+-- Partition key = (sensor_id, date) → all data for one sensor-day on same node
+-- Clustering key = reading_time (DESC) → newest readings first</span>
+<span class="kw">CREATE TABLE</span> sensor_readings (
+    sensor_id    <span class="cls">text</span>,
+    date         <span class="cls">date</span>,
+    reading_time <span class="cls">timestamp</span>,
+    location     <span class="cls">text</span>,
+    temp_c       <span class="cls">float</span>,
+    humidity     <span class="cls">float</span>,
+    <span class="kw">PRIMARY KEY</span> ((sensor_id, date), reading_time)
+) <span class="kw">WITH CLUSTERING ORDER BY</span> (reading_time <span class="kw">DESC</span>);
+
+<span class="cm">-- Insert some readings</span>
+<span class="kw">INSERT INTO</span> sensor_readings (sensor_id, date, reading_time, location, temp_c, humidity)
+<span class="kw">VALUES</span> (<span class="str">'HD-001'</span>, <span class="str">'2024-10-01'</span>, <span class="str">'2024-10-01 14:30:00+0000'</span>, <span class="str">'Marktplatz'</span>, <span class="num">22.5</span>, <span class="num">65.0</span>);
+
+<span class="kw">INSERT INTO</span> sensor_readings (sensor_id, date, reading_time, location, temp_c, humidity)
+<span class="kw">VALUES</span> (<span class="str">'HD-001'</span>, <span class="str">'2024-10-01'</span>, <span class="str">'2024-10-01 15:00:00+0000'</span>, <span class="str">'Marktplatz'</span>, <span class="num">23.1</span>, <span class="num">63.0</span>);
+
+<span class="kw">INSERT INTO</span> sensor_readings (sensor_id, date, reading_time, location, temp_c, humidity)
+<span class="kw">VALUES</span> (<span class="str">'HD-002'</span>, <span class="str">'2024-10-01'</span>, <span class="str">'2024-10-01 14:31:00+0000'</span>, <span class="str">'Bismarckplatz'</span>, <span class="num">21.0</span>, <span class="num">70.0</span>);
+
+<span class="cm">-- Efficient query: hits exactly 1 partition</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> sensor_readings
+<span class="kw">WHERE</span> sensor_id = <span class="str">'HD-001'</span> <span class="kw">AND</span> date = <span class="str">'2024-10-01'</span>;
+
+<span class="cm">-- Latest 5 readings for a sensor on a date</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> sensor_readings
+<span class="kw">WHERE</span> sensor_id = <span class="str">'HD-001'</span> <span class="kw">AND</span> date = <span class="str">'2024-10-01'</span>
+<span class="kw">LIMIT</span> <span class="num">5</span>;
+
+<span class="cm">-- Range query on clustering key (reading_time is clustering → allowed!)</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> sensor_readings
+<span class="kw">WHERE</span> sensor_id = <span class="str">'HD-001'</span>
+  <span class="kw">AND</span> date = <span class="str">'2024-10-01'</span>
+  <span class="kw">AND</span> reading_time &gt;= <span class="str">'2024-10-01 14:00:00+0000'</span>
+  <span class="kw">AND</span> reading_time &lt;= <span class="str">'2024-10-01 16:00:00+0000'</span>;
+      </div>
+      <div class="expected-box">
+        <div class="eb-label">Expected Output</div>
+        Returns 2 rows for HD-001 on 2024-10-01, ordered newest first (15:00 then 14:30).
+      </div>
+    </div>
+
+    <!-- PART 3: SCHEMA DESIGN -->
+    <div class="phase-divider" id="lab-design">Part 3 — Schema Design Challenge</div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num purple">✏️</div>
+        <div>
+          <div class="phase-title">Fix a Bad Schema</div>
+          <div class="phase-subtitle">Understanding partition key design is the core Cassandra skill</div>
+        </div>
+      </div>
+      <p style="font-size:.9rem;color:#444;margin-bottom:1rem">
+        A colleague created the following table. The queries are very slow and Cassandra logs show full-cluster scans. Identify the problem and propose a fix.
+      </p>
+
+      <div class="code-block">
+        <div class="cb-label" style="background:rgba(248,81,73,.2);color:#f85149">BAD Schema</div>
+<span class="cm">-- Bad: city is the partition key but queries are always by sensor_id</span>
+<span class="kw">CREATE TABLE</span> bad_readings (
+    city         <span class="cls">text</span>,         <span class="cm">-- ← partition key</span>
+    sensor_id    <span class="cls">text</span>,
+    reading_time <span class="cls">timestamp</span>,
+    temp_c       <span class="cls">float</span>,
+    <span class="kw">PRIMARY KEY</span> (city, sensor_id, reading_time)
+);
+
+<span class="cm">-- Application query pattern:</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> bad_readings
+<span class="kw">WHERE</span> sensor_id = <span class="str">'HD-001'</span> <span class="kw">AND</span> reading_time &gt; <span class="str">'...'</span>
+<span class="kw">ALLOW FILTERING</span>;   <span class="cm">-- ← this is the smell — full cluster scan</span>
+      </div>
+
+      <div class="callout warn">
+        <strong>Problem:</strong>
+        <p>The application always queries by <code>sensor_id</code>, but <code>city</code> is the partition key. Cassandra must contact every node in the cluster to find records for a given sensor. As the cluster grows, this gets linearly worse.</p>
+      </div>
+
+      <div class="code-block">
+        <div class="cb-label" style="background:rgba(166,227,161,.15);color:#a6e3a1">GOOD Schema (design around queries)</div>
+<span class="cm">-- Step 1: What is the most common query?
+--   "Get all readings for sensor X on day Y, newest first"
+-- Step 2: Partition key = what uniquely determines a partition
+--   → (sensor_id, date) groups one sensor's day onto one node
+-- Step 3: Clustering = how rows are ordered within partition
+--   → reading_time DESC for time-series</span>
+
+<span class="kw">CREATE TABLE</span> good_readings (
+    sensor_id    <span class="cls">text</span>,
+    date         <span class="cls">date</span>,
+    reading_time <span class="cls">timestamp</span>,
+    city         <span class="cls">text</span>,
+    temp_c       <span class="cls">float</span>,
+    <span class="kw">PRIMARY KEY</span> ((sensor_id, date), reading_time)
+) <span class="kw">WITH CLUSTERING ORDER BY</span> (reading_time <span class="kw">DESC</span>);
+
+<span class="cm">-- Now this query is lightning fast (single partition hit):</span>
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> good_readings
+<span class="kw">WHERE</span> sensor_id = <span class="str">'HD-001'</span> <span class="kw">AND</span> date = <span class="str">'2024-10-01'</span>;
+      </div>
+
+      <div class="checklist" style="margin-top:1rem">
+        <li>Can you explain in one sentence why <code>ALLOW FILTERING</code> is dangerous in production?</li>
+        <li>What would happen if you used only <code>sensor_id</code> (not <code>date</code>) as the partition key? (Hint: think about partition size growth over time)</li>
+        <li>If you also need to query "all sensors in a city on a date", what second table would you create? (Cassandra: denormalize into query-shaped tables)</li>
+        <li>Design a table for a leaderboard of average daily temperatures per sensor — what should the partition key be?</li>
+      </div>
+    </div>
+
+    <div class="callout tip" style="margin-top:1rem">
+      <strong>Cassandra Schema Design Golden Rules:</strong>
+      <p>1. Model tables around queries, not around entities. 2. Each partition must fit in memory (~100 MB max). 3. Never use ALLOW FILTERING in production. 4. If you need multiple query patterns, create multiple tables (denormalization is intentional). 5. The partition key must be included in every WHERE clause.</p>
+    </div>
+
+    <!-- PART 3: NEO4J LAB -->
+    <div class="phase-divider" id="lab-neo4j">Part 3 — Neo4j: Researcher Collaboration Graph</div>
+
+    <div class="callout info" style="margin-bottom:1rem">
+      <strong>🖥️ Where to execute Part 3:</strong> Open a terminal and run <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh neo4j_lab.py</code>. The script connects to the Neo4j container via Python (neo4j Bolt driver), creates the researcher collaboration graph, and runs all Cypher queries automatically. Results are printed to the terminal. The Cypher blocks below show the operations for study.
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num purple">1</div>
+        <div>
+          <div class="phase-title">Build the Graph — Create Researchers &amp; Institutions</div>
+          <div class="phase-subtitle">neo4j_lab.py — creates nodes + relationships via Bolt driver</div>
+        </div>
+      </div>
+      <p style="font-size:.88rem;color:#444;margin-bottom:.8rem">Model a research collaboration network at SRH Hochschule. Researchers belong to departments, collaborate on projects, and cite each other's papers.</p>
+      <div class="code-block">
+        <div class="cb-label">neo4j_lab.py — Step 1: Create nodes (Researchers, Departments, Papers)</div>
+<span class="cm">// Create Researchers</span>
+<span class="kw">CREATE</span> (alice:<span class="cls">Researcher</span> {name:<span class="str">'Alice Weber'</span>, field:<span class="str">'Data Engineering'</span>, h_index:<span class="num">12</span>})
+<span class="kw">CREATE</span> (bob:<span class="cls">Researcher</span>   {name:<span class="str">'Bob Müller'</span>, field:<span class="str">'Machine Learning'</span>, h_index:<span class="num">8</span>})
+<span class="kw">CREATE</span> (carol:<span class="cls">Researcher</span> {name:<span class="str">'Carol Schmidt'</span>, field:<span class="str">'Databases'</span>, h_index:<span class="num">15</span>})
+<span class="kw">CREATE</span> (david:<span class="cls">Researcher</span> {name:<span class="str">'David Bauer'</span>, field:<span class="str">'Cloud Computing'</span>, h_index:<span class="num">6</span>})
+<span class="kw">CREATE</span> (eva:<span class="cls">Researcher</span>   {name:<span class="str">'Eva Fischer'</span>, field:<span class="str">'Data Engineering'</span>, h_index:<span class="num">10</span>})
+
+<span class="cm">// Create Departments</span>
+<span class="kw">CREATE</span> (cs:<span class="cls">Department</span>   {name:<span class="str">'Computer Science'</span>, location:<span class="str">'Building A'</span>})
+<span class="kw">CREATE</span> (math:<span class="cls">Department</span> {name:<span class="str">'Applied Math'</span>, location:<span class="str">'Building B'</span>})
+
+<span class="cm">// Create Papers</span>
+<span class="kw">CREATE</span> (p1:<span class="cls">Paper</span> {title:<span class="str">'Cassandra at Scale'</span>, year:<span class="num">2023</span>, citations:<span class="num">45</span>})
+<span class="kw">CREATE</span> (p2:<span class="cls">Paper</span> {title:<span class="str">'Graph DBs for Fraud'</span>, year:<span class="num">2022</span>, citations:<span class="num">30</span>})
+<span class="kw">CREATE</span> (p3:<span class="cls">Paper</span> {title:<span class="str">'Redis in Production'</span>, year:<span class="num">2024</span>, citations:<span class="num">12</span>})
+
+<span class="cm">// Assign researchers to departments</span>
+<span class="kw">CREATE</span> (alice)-[:<span class="cls">WORKS_IN</span>]-&gt;(cs)
+<span class="kw">CREATE</span> (bob)-[:<span class="cls">WORKS_IN</span>]-&gt;(cs)
+<span class="kw">CREATE</span> (carol)-[:<span class="cls">WORKS_IN</span>]-&gt;(cs)
+<span class="kw">CREATE</span> (david)-[:<span class="cls">WORKS_IN</span>]-&gt;(math)
+<span class="kw">CREATE</span> (eva)-[:<span class="cls">WORKS_IN</span>]-&gt;(cs)
+
+<span class="cm">// Collaborations (undirected: use two directed or one undirected)</span>
+<span class="kw">CREATE</span> (alice)-[:<span class="cls">COLLABORATED_WITH</span> {project:<span class="str">'SmartCity'</span>, year:<span class="num">2023</span>}]-&gt;(bob)
+<span class="kw">CREATE</span> (alice)-[:<span class="cls">COLLABORATED_WITH</span> {project:<span class="str">'BigData2024'</span>, year:<span class="num">2024</span>}]-&gt;(carol)
+<span class="kw">CREATE</span> (bob)-[:<span class="cls">COLLABORATED_WITH</span>   {project:<span class="str">'MLPipeline'</span>, year:<span class="num">2022</span>}]-&gt;(david)
+<span class="kw">CREATE</span> (carol)-[:<span class="cls">COLLABORATED_WITH</span> {project:<span class="str">'BigData2024'</span>, year:<span class="num">2024</span>}]-&gt;(eva)
+
+<span class="cm">// Authorship</span>
+<span class="kw">CREATE</span> (alice)-[:<span class="cls">AUTHORED</span>]-&gt;(p1)
+<span class="kw">CREATE</span> (carol)-[:<span class="cls">AUTHORED</span>]-&gt;(p1)
+<span class="kw">CREATE</span> (carol)-[:<span class="cls">AUTHORED</span>]-&gt;(p2)
+<span class="kw">CREATE</span> (alice)-[:<span class="cls">AUTHORED</span>]-&gt;(p3)
+<span class="kw">CREATE</span> (eva)-[:<span class="cls">AUTHORED</span>]-&gt;(p3)
+
+<span class="cm">// Citations between papers</span>
+<span class="kw">CREATE</span> (p3)-[:<span class="cls">CITES</span>]-&gt;(p1)
+<span class="kw">CREATE</span> (p2)-[:<span class="cls">CITES</span>]-&gt;(p1)
+      </div>
+      <div class="expected-box">
+        <div class="eb-label">Expected Result in Terminal</div>
+        The script prints: "Created 12 nodes, 15 relationships" — if you also open http://localhost:7474 (browser optional), you can see the graph visualization rendered there.
+      </div>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num purple">2</div>
+        <div>
+          <div class="phase-title">Query the Graph — Find Collaborators &amp; Paths</div>
+          <div class="phase-subtitle">neo4j_lab.py — runs all queries and prints results</div>
+        </div>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">neo4j_lab.py — Query 1: See the whole graph</div>
+<span class="kw">MATCH</span> (n) <span class="kw">RETURN</span> n <span class="kw">LIMIT</span> <span class="num">50</span>
+<span class="cm">// Click nodes in the visualization to explore properties</span>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">neo4j_lab.py — Query 2: Who has Alice collaborated with?</div>
+<span class="kw">MATCH</span> (alice:<span class="cls">Researcher</span> {name:<span class="str">'Alice Weber'</span>})-[r:<span class="cls">COLLABORATED_WITH</span>]-(colleague)
+<span class="kw">RETURN</span> alice.name, r.project, r.year, colleague.name, colleague.field
+<span class="cm">// Should return: Bob (SmartCity 2023), Carol (BigData2024 2024)</span>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">neo4j_lab.py — Query 3: Researchers 2 hops from Alice (friends of collaborators)</div>
+<span class="kw">MATCH</span> (alice:<span class="cls">Researcher</span> {name:<span class="str">'Alice Weber'</span>})-[:<span class="cls">COLLABORATED_WITH</span>*2]-(distant)
+<span class="kw">WHERE</span> distant.name &lt;&gt; <span class="str">'Alice Weber'</span>
+<span class="kw">RETURN</span> <span class="fn">DISTINCT</span> distant.name, distant.field
+<span class="cm">// Should find David Bauer (via Bob) and Eva Fischer (via Carol)</span>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">neo4j_lab.py — Query 4: Papers with most co-authors</div>
+<span class="kw">MATCH</span> (r:<span class="cls">Researcher</span>)-[:<span class="cls">AUTHORED</span>]-&gt;(p:<span class="cls">Paper</span>)
+<span class="kw">RETURN</span> p.title, p.year, <span class="fn">count</span>(r) <span class="kw">AS</span> num_authors, <span class="fn">collect</span>(r.name) <span class="kw">AS</span> authors
+<span class="kw">ORDER BY</span> num_authors <span class="kw">DESC</span>
+<span class="cm">// "Cassandra at Scale" should show 2 authors: Alice + Carol</span>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">neo4j_lab.py — Query 5: Shortest collaboration path between two researchers</div>
+<span class="kw">MATCH</span> p = <span class="fn">shortestPath</span>(
+  (a:<span class="cls">Researcher</span> {name:<span class="str">'Alice Weber'</span>})-[:<span class="cls">COLLABORATED_WITH</span>*]-(b:<span class="cls">Researcher</span> {name:<span class="str">'David Bauer'</span>})
+)
+<span class="kw">RETURN</span> [n <span class="kw">IN</span> <span class="fn">nodes</span>(p) | n.name] <span class="kw">AS</span> path, <span class="fn">length</span>(p) <span class="kw">AS</span> hops
+<span class="cm">// Path: Alice → Bob → David (2 hops)</span>
+      </div>
+      <div class="code-block">
+        <div class="cb-label">neo4j_lab.py — Query 6: Most influential researcher (most collaborations)</div>
+<span class="kw">MATCH</span> (r:<span class="cls">Researcher</span>)-[:<span class="cls">COLLABORATED_WITH</span>]-(other)
+<span class="kw">RETURN</span> r.name, r.field, <span class="fn">count</span>(other) <span class="kw">AS</span> collaborations
+<span class="kw">ORDER BY</span> collaborations <span class="kw">DESC</span>
+      </div>
+    </div>
+
+    <div class="phase-card">
+      <div class="phase-header">
+        <div class="phase-num purple">3</div>
+        <div>
+          <div class="phase-title">Challenge Questions</div>
+          <div class="phase-subtitle">Write Cypher queries to answer these — no hints!</div>
+        </div>
+      </div>
+      <div class="checklist">
+        <li>Find all papers that cite "Cassandra at Scale" (direct and indirect, up to depth 3). How many are there?</li>
+        <li>Which researchers have NOT collaborated with anyone yet? (Hint: use <code>WHERE NOT EXISTS</code> or <code>OPTIONAL MATCH</code>)</li>
+        <li>Find all researchers who co-authored a paper with Carol and also collaborated with her directly. Are there duplicates? Why?</li>
+        <li>Add a new researcher "Frank" in Applied Math who collaborated with David on "AIEdge" in 2024. Write the Cypher CREATE statement.</li>
+        <li>Explain in one sentence: why would finding "degree 6 separation" between two researchers be faster in Neo4j than in a relational database?</li>
+      </div>
+    </div>
+
+    <div class="callout tip" style="margin-top:1rem">
+      <strong>Full pipeline in one command:</strong> <code>bash lab.sh wide_column_lab.py</code>
+      <p>Runs all three databases in sequence — Redis sensor caching, Cassandra time-series storage, and Neo4j collaboration graph — with printed results after each. Use this to see the complete lab end-to-end or as a final demo.</p>
+    </div>
+
+  </main>
+</div>
+
+<footer>
+  SRH Hochschule Heidelberg · Data Engineering 1 · Lecture 12 — Wide-Column Databases · Prof. Dr.-Ing. Binh Vu
+</footer>
+
+<script>
+// ── Redis Topology Selector ──────────────────────────────
+const topoDetails = {
+  simple: { label: 'Simple (Single Node)', text: 'Use for local development and testing only. A single Redis instance with no replication — if the process dies, all data is lost (unless persistence is enabled). Never use in production for critical data.' },
+  ha: { label: 'HA Database (Primary + Replica)', text: 'One primary handles all writes. One or more replicas replicate asynchronously from primary and serve read requests. Redis Sentinel monitors and promotes a replica to primary on failure. Use for production systems requiring read scaling and failover.' },
+  cluster: { label: 'Clustered Database (Sharded)', text: 'Data is sharded across N primary nodes using consistent hashing on the key. Each shard independently handles its key space. Scales write throughput linearly. Use when data exceeds the memory of a single machine.' },
+  'ha-cluster': { label: 'HA Clustered Database', text: 'Each shard (primary) has its own replica. Provides both horizontal scalability (sharding) and high availability (per-shard failover). The industry standard for large-scale Redis deployments (e.g., Twitter, GitHub).' }
+};
+
+function selectTopo(el, key) {
+  document.querySelectorAll('#redis-topo .term-card').forEach(c => {
+    c.style.borderColor = '';
+    c.style.borderWidth = '';
+  });
+  el.style.borderColor = 'var(--srh-orange)';
+  el.style.borderWidth = '2px';
+  const d = topoDetails[key];
+  document.getElementById('topo-info').innerHTML =
+    `<div class="si-label">${d.label}</div>${d.text}`;
+}
+
+// ── Row/Column Storage Toggle ────────────────────────────
+function showStorage(type) {
+  document.getElementById('storage-row').style.display = type === 'row' ? '' : 'none';
+  document.getElementById('storage-col').style.display = type === 'col' ? '' : 'none';
+}
+
+// ── HBase Column Family Highlight ───────────────────────
+function highlightCF(cf) {
+  const tbl = document.getElementById('hbase-table');
+  const msgs = {
+    info: '<div class="si-label">Column Family: Info</div>Stored together on disk. Contains user identity columns. Notice Carol has no "city" value — HBase allows null by simply not storing the cell, saving space.',
+    scores: '<div class="si-label">Column Family: Scores</div>Stored separately from Info on disk. Contains academic performance. Bob has no data_eng score — the cell simply does not exist (not null, just absent). Column families are the unit of I/O.'
+  };
+  document.getElementById('cf-info').innerHTML = msgs[cf];
+}
+
+// ── Cassandra Node Failure Simulation ───────────────────
+const cassMessages = [
+  'N1 fails. With RF=3, N2 and N3 still hold copies of N1\'s data. The coordinator automatically reroutes requests. No downtime — Cassandra\'s gossip protocol detects the failure within seconds.',
+  'N2 fails. The cluster is still fully operational. Data replicated to N3 and N4 handles all requests for N2\'s partitions. When N2 comes back, it receives missed writes via hinted handoff.',
+  'N3 fails. No problem. The peer-to-peer architecture means there is no "leader" to lose. Any surviving node can coordinate requests for the failed node\'s data.',
+  'N4 fails. With a 7-node cluster at RF=3, the cluster can survive up to 2 node failures simultaneously while maintaining full availability. 100% uptime is the Cassandra guarantee.',
+  'N5 fails. Data is replicated across the ring. Notice that even with 2 non-adjacent node failures, every partition still has at least 1 surviving replica (assuming RF=3 with token-aware placement).',
+  'N6 fails. Recovery: when this node comes back online, it syncs missed data from neighbours via the Merkle-tree anti-entropy mechanism. No manual intervention needed.',
+  'N7 fails. The ring topology is not just aesthetic — the hash ring determines data placement. Each node is responsible for the token range between itself and its predecessor.'
+];
+
+function selectCassNode(idx) {
+  const nodes = document.querySelectorAll('.ring-node circle');
+  nodes.forEach((c, i) => {
+    if (i === idx) {
+      c.setAttribute('fill', '#e53e3e');
+      c.setAttribute('opacity', '0.6');
+    } else {
+      c.setAttribute('fill', '#38a169');
+      c.setAttribute('opacity', '1');
+    }
+  });
+  document.getElementById('cass-node-info').innerHTML =
+    `<div class="si-label">Node N${idx+1} failed</div>${cassMessages[idx]}`;
+}
+
+// ── Neo4j Node Info ──────────────────────────────────────
+function selectNeo(el, name, label, props) {
+  document.querySelectorAll('#neo4j-graph .ring-node circle').forEach(c => {
+    c.setAttribute('stroke-width', '2');
+    c.setAttribute('stroke', '#fff');
+  });
+  el.querySelector('circle').setAttribute('stroke', '#c8390a');
+  el.querySelector('circle').setAttribute('stroke-width', '3');
+  document.getElementById('neo4j-info').innerHTML =
+    `<div class="si-label">${label} Node</div><strong>${name}</strong><br><span style="font-size:.82rem;color:#666">${props}</span>`;
+}
+
+// ── DB Comparison Filter ─────────────────────────────────
+function showDbCompare(cat) {
+  const rows = document.querySelectorAll('#db-compare-table tbody tr');
+  rows.forEach(row => {
+    const cats = row.dataset.category || '';
+    if (cat === 'all') { row.style.display = ''; }
+    else { row.style.display = cats.includes(cat) ? '' : 'none'; }
+  });
+}
+
+// ── Scroll-spy for sidebar ───────────────────────────────
+const sections = document.querySelectorAll('[id]');
+const navLinks = document.querySelectorAll('nav.sidebar a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navLinks.forEach(a => {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id);
+      });
+    }
+  });
+}, { rootMargin: '-30% 0px -60% 0px' });
+sections.forEach(s => observer.observe(s));
+
+// ── Redis Persistence Mode Selector ─────────────────────────────────────────
+function showPersist(mode) {
+  const details = {
+    none: {
+      color: '#e74c3c', label: 'No Persistence',
+      html: `<div class="callout" style="border-left-color:#e74c3c">
+        <strong style="color:#e74c3c">No Persistence</strong>
+        <p>Redis stores data entirely in RAM. Nothing is ever written to disk.</p>
+        <p><strong>Server restart:</strong> All data is lost. Redis starts empty.</p>
+        <p><strong>Node failure / power loss:</strong> All data permanently lost — no recovery possible.</p>
+        <p><strong>When to use:</strong> Pure caching where data can be regenerated from a source of truth (e.g., a relational DB). Never use for primary storage.</p>
+      </div>`,
+    },
+    rdb: {
+      color: '#e67e22', label: 'RDB Snapshots',
+      html: `<div class="callout" style="border-left-color:#e67e22">
+        <strong style="color:#e67e22">RDB Snapshots</strong>
+        <p>Redis forks itself periodically (e.g., every 60 s if 1 000 keys changed) and writes a compact binary <code>.rdb</code> file to disk in the background.</p>
+        <p><strong>Server restart:</strong> Redis loads the last <code>.rdb</code> snapshot. Writes since the last snapshot are lost (up to 60 seconds).</p>
+        <p><strong>Node failure:</strong> You lose writes since the last snapshot. The snapshot itself survives a crash. Recovery is fast — binary file loads quickly.</p>
+        <p><strong>When to use:</strong> When some data loss is acceptable and fast restarts matter — leaderboard caches, session stores with tolerable staleness.</p>
+      </div>`,
+    },
+    aof: {
+      color: '#27ae60', label: 'AOF Log',
+      html: `<div class="callout" style="border-left-color:#27ae60">
+        <strong style="color:#27ae60">Append-Only File (AOF)</strong>
+        <p>Every write command is appended to <code>appendonly.aof</code>. On restart Redis replays the log. fsync policies: <code>always</code> (safe, slow) · <code>everysec</code> (1 s max loss, default) · <code>no</code> (OS decides).</p>
+        <p><strong>Server restart:</strong> Redis replays all commands. No data loss with <code>always</code>; at most 1 second lost with <code>everysec</code>.</p>
+        <p><strong>Node failure:</strong> With <code>everysec</code>, maximum 1 second of writes lost. AOF grows large — Redis rewrites it periodically (<code>BGREWRITEAOF</code>).</p>
+        <p><strong>When to use:</strong> When durability is important. AOF is larger and slower to load than RDB but loses far less data.</p>
+      </div>`,
+    },
+    hybrid: {
+      color: '#2980b9', label: 'RDB + AOF (Hybrid)',
+      html: `<div class="callout" style="border-left-color:#2980b9">
+        <strong style="color:#2980b9">Hybrid (RDB + AOF)</strong>
+        <p>Both mechanisms are active. Redis 7+ supports a hybrid AOF format: the file starts with an RDB snapshot then has an incremental AOF tail — fast load, complete log.</p>
+        <p><strong>Server restart:</strong> Fast restart from RDB base + short AOF replay. Near-zero data loss.</p>
+        <p><strong>Node failure:</strong> Best durability. At most 1 second of writes lost.</p>
+        <p><strong>When to use:</strong> Production systems that need both durability and fast recovery. <strong>Recommended for production.</strong></p>
+      </div>`,
+    },
+  };
+  const d = details[mode];
+  document.getElementById('persist-detail').innerHTML = d.html;
+}
+
+// ── Redis Replication Step-Through ──────────────────────────────────────────
+const replSteps = [
+  {
+    label: 'Step 1 of 7',
+    info: '<div class="si-label">Step 1 — Normal Operation</div>The Primary accepts all <strong>write</strong> operations. Both replicas receive a copy of every write command <em>asynchronously</em>. Redis Sentinel (×3) continuously monitors all three nodes via PING/PONG heartbeats.',
+    svgOps: () => {
+      set('rep-primary', {opacity:'1', fill:'#e53e3e'});
+      set('rep-r1',      {opacity:'0.55', fill:'#e53e3e'});
+      set('rep-r2',      {opacity:'0.55', fill:'#e53e3e'});
+      set('rep-arrow1',  {stroke:'#c8390a', 'stroke-dasharray':'5,3'});
+      set('rep-arrow2',  {stroke:'#c8390a', 'stroke-dasharray':'5,3'});
+      setOp('rep-client-write', 0); setOp('rep-client-label', 0);
+      setOp('rep-promote', 0); setOp('rep-promote-label', 0);
+      set('sent-line1',  {opacity:'0.4'}); set('sent-line2',  {opacity:'0.4'}); set('sent-line3',  {opacity:'0.4'});
+    },
+  },
+  {
+    label: 'Step 2 of 7',
+    info: '<div class="si-label">Step 2 — Initial Full Sync</div>When a Replica first connects, the Primary forks a background process to create an RDB snapshot. Write commands buffered during the fork are sent after the RDB file transfer completes.',
+    svgOps: () => {
+      set('rep-primary', {opacity:'1', fill:'#e53e3e'});
+      set('rep-r1',      {opacity:'1',    fill:'#e67e22'});
+      setOp('rep-client-write', 1); setOp('rep-client-label', 1);
+    },
+  },
+  {
+    label: 'Step 3 of 7',
+    info: '<div class="si-label">Step 3 — Replica Loads RDB</div>The Replica flushes its current dataset and loads the transferred RDB. Any write commands buffered during the transfer are then applied. After this, the Replica enters <em>streaming replication</em>.',
+    svgOps: () => {
+      set('rep-r1',      {opacity:'1',    fill:'#c8390a'});
+    },
+  },
+  {
+    label: 'Step 4 of 7',
+    info: '<div class="si-label">Step 4 — Async Streaming Replication</div>The Primary sends every write command to all Replicas immediately after ACKing the client. It does <strong>not</strong> wait for Replica confirmation. This means replication lag can exist — Replicas may be slightly behind.',
+    svgOps: () => {
+      set('rep-primary', {opacity:'1', fill:'#e53e3e'});
+      set('rep-r1',      {opacity:'1', fill:'#e53e3e'});
+      set('rep-r2',      {opacity:'1', fill:'#e53e3e'});
+      set('rep-arrow1',  {stroke:'#c8390a', 'stroke-dasharray':'0'});
+      set('rep-arrow2',  {stroke:'#c8390a', 'stroke-dasharray':'0'});
+    },
+  },
+  {
+    label: 'Step 5 of 7',
+    info: '<div class="si-label">Step 5 — Primary Fails, Sentinel Detects</div>The Primary crashes. Sentinel processes ping it every second. If it doesn\'t respond within <code>down-after-milliseconds</code>, one Sentinel marks it <em>subjectively down</em>. When a quorum agree, it becomes <em>objectively down</em>.',
+    svgOps: () => {
+      set('rep-primary', {opacity:'0.3', fill:'#6c757d'});
+      set('sent-line1',  {opacity:'1'}); set('sent-line2',  {opacity:'1'}); set('sent-line3',  {opacity:'1'});
+      set('rep-arrow1',  {stroke:'#dee2e6'}); set('rep-arrow2',  {stroke:'#dee2e6'});
+    },
+  },
+  {
+    label: 'Step 6 of 7',
+    info: '<div class="si-label">Step 6 — Failover Election</div>One Sentinel is elected leader. It selects the Replica with the <strong>lowest replication offset lag</strong> (most up-to-date) to become the new Primary. Replica 1 is chosen here.',
+    svgOps: () => {
+      set('rep-r1',      {opacity:'1', fill:'#0d7a4e'});
+      set('rep-promote', {opacity:'1', 'stroke-width':'2'});
+    },
+  },
+  {
+    label: 'Step 7 of 7',
+    info: '<div class="si-label">Step 7 — Promotion &amp; Reconfiguration</div>Sentinel sends <code>REPLICAOF NO ONE</code> to Replica 1 — it becomes the new Primary. Replica 2 is reconfigured to follow the new Primary. Clients are notified via Sentinel\'s pub/sub channel and reconnect automatically.',
+    svgOps: () => {
+      set('rep-r1',      {opacity:'1', fill:'#e53e3e'});
+      set('rep-r2',      {opacity:'0.55', fill:'#e53e3e'});
+      set('rep-primary', {opacity:'0.2', fill:'#6c757d'});
+      set('rep-promote-label', {opacity:'1'});
+      set('rep-arrow2',  {stroke:'#c8390a', 'stroke-dasharray':'0'});
+    },
+  },
+];
+function set(id, attrs) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+}
+function setOp(id, v) {
+  const el = document.getElementById(id);
+  if (el) el.setAttribute('opacity', v);
+}
+let replStep = 0;
+function stepRepl(dir) {
+  replStep = Math.max(0, Math.min(replSteps.length - 1, replStep + dir));
+  const s = replSteps[replStep];
+  document.getElementById('rep-step-label').textContent = s.label;
+  document.getElementById('rep-step-info').innerHTML = s.info;
+  document.getElementById('rep-prev-btn').disabled = replStep === 0;
+  document.getElementById('rep-next-btn').disabled = replStep === replSteps.length - 1;
+  if (s.svgOps) s.svgOps();
+  const prog = document.getElementById('rep-progress');
+  if (prog) {
+    const pct = ((replStep + 1) / replSteps.length) * 100;
+    prog.style.background = `linear-gradient(to right, var(--srh-orange) ${pct}%, var(--border) ${pct}%)`;
+    prog.style.height = '4px'; prog.style.borderRadius = '2px'; prog.style.marginBottom = '.5rem';
+  }
+}
+
+// ── HBase Path Selector ──────────────────────────────────────────────────────
+function showHbasePath(type) {
+  const writeEl = document.getElementById('hbase-write-steps');
+  const readEl  = document.getElementById('hbase-read-steps');
+  const infoEl  = document.getElementById('hbase-path-info');
+  if (!writeEl || !readEl || !infoEl) return;
+  writeEl.style.display = 'none';
+  readEl.style.display  = 'none';
+  if (type === 'write') {
+    writeEl.style.display = 'block';
+    infoEl.innerHTML = '<div class="si-label">Write Path</div>Client → ZooKeeper → RegionServer → <strong>WAL first</strong> → MemStore → flush to HFile → compaction. The WAL is the safety net — if the RegionServer crashes after WAL but before MemStore, it can replay the WAL.';
+  } else if (type === 'read') {
+    readEl.style.display = 'block';
+    infoEl.innerHTML = '<div class="si-label">Read Path</div>Client → ZooKeeper → RegionServer → BlockCache → MemStore → HFiles (newest to oldest). Results from all layers are merged. Bloom filters and block indexes avoid unnecessary disk reads.';
+  } else {
+    infoEl.innerHTML = '<div class="si-label">Component Overview</div>Click any component in the diagram above to explore it, or select <strong>Write Path</strong> / <strong>Read Path</strong> for a step-by-step walkthrough.';
+  }
+}
+
+// ── HBase Component Click ────────────────────────────────────────────────────
+function selectHbComp(comp) {
+  const infos = {
+    client: '<div class="si-label">Client</div>Java / REST API client. Connects to ZooKeeper first to discover the RegionServer for its target row key. Caches the region location to avoid a ZooKeeper round-trip on every request.',
+    zk:     '<div class="si-label">ZooKeeper</div>Distributed coordination. Tracks: active HMaster location, RegionServer liveness (ephemeral nodes), and the hbase:meta region location. Single source of truth for cluster topology. <strong>Not on the read/write data path.</strong>',
+    master: '<div class="si-label">HMaster</div>DDL-only master. Handles CREATE/DROP TABLE, region assignments, load balancing, and RegionServer failure recovery. <strong>Data never flows through HMaster</strong> — it is not on the read/write path.',
+    rs:     '<div class="si-label">RegionServer</div>The workhorse. Serves all reads and writes. Manages a contiguous row-key range (Region). Components: one shared WAL per server, one BlockCache per server, one MemStore per column family per Region.',
+    hdfs:   '<div class="si-label">HDFS</div>Underlying distributed filesystem. HFiles (SSTables) are stored here with 3× replication by default. HBase delegates all storage durability to HDFS — it does not implement its own storage engine.',
+  };
+  const infoEl = document.getElementById('hbase-path-info');
+  if (infoEl && infos[comp]) infoEl.innerHTML = infos[comp];
+}
+
+// ── Cassandra Path Selector ──────────────────────────────────────────────────
+function showCassPath(type) {
+  const pathHtml = {
+    write: `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.7rem;margin-top:.5rem">
+      <div class="term-card red"><div class="term-tag" style="color:#b91c1c">Step 1</div><div class="term-name">Client → Coordinator</div><p style="font-size:.82rem">Client connects to any node (the Coordinator). The Coordinator hashes the partition key on the consistent hash ring to find which RF nodes own the data.</p></div>
+      <div class="term-card"><div class="term-tag">Step 2</div><div class="term-name">Coordinator → Replicas</div><p style="font-size:.82rem">The Coordinator routes the write to all RF replica nodes in parallel. It waits for only the number needed for the consistency level (e.g., QUORUM = ⌊RF/2⌋+1).</p></div>
+      <div class="term-card red"><div class="term-tag" style="color:#b91c1c">Step 3 — WAL First!</div><div class="term-name">Commit Log</div><p style="font-size:.82rem">Each replica appends the mutation to its Commit Log first — append-only WAL on disk. If the node crashes here, the log enables recovery.</p></div>
+      <div class="term-card teal"><div class="term-tag">Step 4</div><div class="term-name">Memtable (ACK)</div><p style="font-size:.82rem">Mutation is applied to the in-memory Memtable. The replica ACKs the Coordinator. Once enough replicas ACK, the Coordinator ACKs the client. <strong>Writes are extremely fast.</strong></p></div>
+      <div class="term-card"><div class="term-tag">Step 5</div><div class="term-name">SSTable Flush</div><p style="font-size:.82rem">When the Memtable exceeds a threshold, it is flushed to an immutable SSTable on disk. The Commit Log segment is marked obsolete.</p></div>
+      <div class="term-card"><div class="term-tag">Step 6</div><div class="term-name">Compaction</div><p style="font-size:.82rem">Multiple SSTables are periodically merged. Removes tombstones (deletes), merges duplicates, reduces the number of files a read must scan.</p></div>
+    </div>`,
+    read: `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.7rem;margin-top:.5rem">
+      <div class="term-card"><div class="term-tag">Step 1</div><div class="term-name">Client → Coordinator</div><p style="font-size:.82rem">Client sends SELECT to any node. Coordinator identifies replica nodes via consistent hashing.</p></div>
+      <div class="term-card"><div class="term-tag">Step 2</div><div class="term-name">Coordinator → Fastest Replica</div><p style="font-size:.82rem">For ONE: asks the lowest-latency replica (tracked by dynamic snitch). For QUORUM: asks ⌊RF/2⌋+1 replicas to detect inconsistencies.</p></div>
+      <div class="term-card"><div class="term-tag">Step 3</div><div class="term-name">Bloom Filter</div><p style="font-size:.82rem">Each replica checks Bloom filters per SSTable — a probabilistic structure that rules out SSTables that definitely don't contain the row. Avoids unnecessary disk reads.</p></div>
+      <div class="term-card"><div class="term-tag">Step 4</div><div class="term-name">Key Cache → SSTable</div><p style="font-size:.82rem">Key cache provides offset directly. If missed, partition index (B-tree) finds the right SSTable block, then reads from disk or OS page cache.</p></div>
+      <div class="term-card"><div class="term-tag">Step 5</div><div class="term-name">Memtable</div><p style="font-size:.82rem">Live data not yet flushed lives in the Memtable. Always checked in parallel with disk reads.</p></div>
+      <div class="term-card teal"><div class="term-tag">Step 6</div><div class="term-name">Merge &amp; Return</div><p style="font-size:.82rem">Results from Memtable + SSTables are merged using timestamps (last-write-wins). Read Repair fixes stale replicas in the background.</p></div>
+    </div>`,
+    coord: `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.7rem;margin-top:.5rem">
+      <div class="term-card"><div class="term-tag">Architecture</div><div class="term-name">Coordinator Role</div><p style="font-size:.82rem">Any node can be a Coordinator. The client's driver picks it via a policy (token-aware, round-robin, DC-aware). No single point of failure.</p></div>
+      <div class="term-card teal"><div class="term-tag">CAP</div><div class="term-name">Consistency Levels</div><p style="font-size:.82rem">With RF=3: <strong>ONE</strong> (1 node, fastest) · <strong>QUORUM</strong> (2 nodes) · <strong>ALL</strong> (3 nodes, lowest availability). Rule: W+R&gt;RF = strong consistency.</p></div>
+      <div class="term-card"><div class="term-tag">Availability</div><div class="term-name">Hinted Handoff</div><p style="font-size:.82rem">If a replica is down during a write, the Coordinator stores a "hint" locally and replays it when the replica comes back online — eventual consistency in action.</p></div>
+      <div class="term-card"><div class="term-tag">Repair</div><div class="term-name">Read Repair &amp; nodetool</div><p style="font-size:.82rem">QUORUM reads detect stale replicas and trigger async repair. <code>nodetool repair</code> does full Merkle-tree anti-entropy sync — run weekly to prevent long-term divergence.</p></div>
+      <div class="term-card"><div class="term-tag">Discovery</div><div class="term-name">Gossip Protocol</div><p style="font-size:.82rem">Every second, each node gossips state (load, schema version, ring position) to 1–3 random peers. Within seconds, all nodes have full cluster topology — no central registry.</p></div>
+    </div>`,
+  };
+  const container = document.getElementById('cass-path-detail');
+  if (container && pathHtml[type]) container.innerHTML = pathHtml[type];
+}
+
+// initialise interactive panels on load
+document.addEventListener('DOMContentLoaded', () => {
+  showPersist('none');
+  showHbasePath('arch');
+  showCassPath('write');
+});
+</script>
+</body>
+</html>
