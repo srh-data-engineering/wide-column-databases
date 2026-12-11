@@ -33,10 +33,16 @@ echo "  ║   Lab Setup: Redis · Cassandra · Neo4j (Python venv)       ║"
 echo "  ╚══════════════════════════════════════════════════════════════╝"
 echo -e "${N}"
 
+# ── 0. Prompt for sudo password upfront ──────────────────────────────────────
+banner "Requesting sudo privileges (enter your password once)"
+sudo -v
+ok "Sudo credentials cached"
+
 # ── 1. System packages ────────────────────────────────────────────────────────
 banner "Installing system packages (requires sudo)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq python3 python3-pip python3-venv docker.io curl
+sudo apt-get install -y -qq python3 python3-pip python3-venv curl
+sudo apt-get install -y -qq docker.io
 ok "System packages ready"
 
 # ── 2. Docker service ─────────────────────────────────────────────────────────
