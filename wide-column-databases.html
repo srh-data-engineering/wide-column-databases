@@ -1913,8 +1913,8 @@ Cassandra Lab complete!
       </div>
     </div>
 
-    <!-- PART 3: SCHEMA DESIGN -->
-    <div class="phase-divider" id="lab-design">Part 3 — Schema Design Challenge</div>
+    <!-- PART 4: SCHEMA DESIGN -->
+    <div class="phase-divider" id="lab-design">Part 4 — Schema Design Challenge</div>
 
     <div class="phase-card">
       <div class="phase-header">
@@ -1992,6 +1992,20 @@ Cassandra Lab complete!
     <div class="callout tip" style="margin-bottom:1rem">
       <strong>▶ Run:</strong> <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh neo4j_lab.py</code>
       <span style="margin-left:.5rem;font-size:.87rem;color:#555">— creates the researcher graph, runs Cypher traversals, prints results. Visualise in Neo4j Browser at <a href="http://localhost:7474" style="color:var(--srh-orange)">localhost:7474</a>.</span>
+    </div>
+
+    <div class="callout warn" style="margin-bottom:1rem">
+      <strong>🔗 Seeing only nodes in Neo4j Browser — no edges?</strong>
+      <p style="margin:.4rem 0 .3rem">This happens when the query returns only node variables. To see <strong>edges (relationships)</strong> you must include the relationship variable in <code>RETURN</code>. Use this query in the Neo4j Browser query bar:</p>
+      <div class="code-block" style="margin-top:.4rem">
+        <div class="cb-label">NEO4J BROWSER — paste this to see the full graph with edges</div>
+<span class="kw">MATCH</span> (n)<span class="op">-</span>[r]<span class="op">-></span>(m) <span class="kw">RETURN</span> n, r, m
+      </div>
+      <p style="font-size:.85rem;margin-top:.4rem;color:#555">This returns every node <em>and</em> every relationship in the graph. Neo4j Browser renders relationships as edges between nodes automatically — but only if <code>r</code> is included in the RETURN clause.</p>
+      <div class="code-block" style="margin-top:.4rem">
+        <div class="cb-label">NEO4J BROWSER — show only researcher collaboration edges</div>
+<span class="kw">MATCH</span> (a:<span class="cls">Researcher</span>)<span class="op">-</span>[r:<span class="cls">COLLABORATED_WITH</span>]<span class="op">-></span>(b:<span class="cls">Researcher</span>) <span class="kw">RETURN</span> a, r, b
+      </div>
     </div>
 
     <div class="phase-card">
