@@ -105,13 +105,15 @@ sudo docker run -d --name neo4j-lab \
 ok "neo4j-lab started on ports 7474 (browser) and 7687 (bolt)"
 
 # ── 7. Wait for Cassandra ─────────────────────────────────────────────────────
-banner "Waiting for Cassandra to become ready (up to 90 s)"
-echo "  Polling cass-lab health" && i=0
-until sudo docker exec cass-lab nodetool status 2>/dev/null | grep -q "^UN"; do
-  sleep 5; i=$((i+5)); echo -n "."; [ $i -ge 90 ] && { echo; err "Cassandra did not start in 90 s"; break; }
+banner "Waiting for Cassandra to become ready (up to 180 s)"
+echo "  Polling cass-lab CQL port 9042 ..."
+i=0
+until sudo docker exec cass-lab cqlsh -e "DESCRIBE KEYSPACES" 2>/dev/null 1>/dev/null; do
+  sleep 5; i=$((i+5)); echo -n "."
+  [ $i -ge 180 ] && { echo; err "Cassandra did not start in 180 s. Try running: sudo docker logs cass-lab"; exit 1; }
 done
 echo
-ok "Cassandra is UP and NORMAL"
+ok "Cassandra CQL port 9042 is ready"
 
 # ═════════════════════════════════════════════════════════════════════════════
 # 8. Write all lab Python scripts
