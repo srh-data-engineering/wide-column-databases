@@ -42,17 +42,23 @@ ok "Sudo credentials cached"
 banner "Installing system packages (requires sudo)"
 sudo apt-get update -qq
 sudo apt-get install -y -qq python3 python3-pip python3-venv curl
-sudo apt-get install -y -qq docker.io
-ok "System packages ready"
+ok "Python packages ready"
 
-# ── 2. Docker service ─────────────────────────────────────────────────────────
-banner "Starting Docker service"
+# ── 2. Docker ─────────────────────────────────────────────────────────────────
+banner "Installing Docker (official install script)"
+if command -v docker &>/dev/null; then
+  ok "Docker already installed: $(docker --version)"
+else
+  curl -fsSL https://get.docker.com -o /tmp/get-docker.sh
+  sudo sh /tmp/get-docker.sh
+  rm /tmp/get-docker.sh
+fi
 sudo systemctl start docker
 sudo systemctl enable docker --quiet
 sudo usermod -aG docker "$USER"
-warn "NOTE: group change takes effect on next login. For now, commands use sudo if needed."
-warn "      To apply immediately (without logout): run 'newgrp docker' in your terminal."
-ok "Docker service running"
+warn "Group change takes effect on next login."
+warn "To apply immediately (without logout): run 'newgrp docker' in your terminal."
+ok "Docker ready: $(docker --version)"
 
 # ── 3. Project folder ─────────────────────────────────────────────────────────
 banner "Creating project folder: $LAB"
@@ -78,21 +84,21 @@ ok "neo4j installed  ($(pip show neo4j 2>/dev/null | grep Version | awk '{print 
 banner "Pulling and starting Docker containers (Redis · Cassandra · Neo4j)"
 
 echo "  Pulling redis:7 ..."
-docker pull -q redis:7
-docker rm -f redis-lab 2>/dev/null || true
-docker run -d --name redis-lab -p 6379:6379 redis:7
+sudo docker pull -q redis:7
+sudo docker rm -f redis-lab 2>/dev/null || true
+sudo docker run -d --name redis-lab -p 6379:6379 redis:7
 ok "redis-lab started on port 6379"
 
 echo "  Pulling cassandra:4.1 ..."
-docker pull -q cassandra:4.1
-docker rm -f cass-lab 2>/dev/null || true
-docker run -d --name cass-lab -p 9042:9042 cassandra:4.1
+sudo docker pull -q cassandra:4.1
+sudo docker rm -f cass-lab 2>/dev/null || true
+sudo docker run -d --name cass-lab -p 9042:9042 cassandra:4.1
 ok "cass-lab started on port 9042 (takes ~40 s to become ready — script will wait)"
 
 echo "  Pulling neo4j:5 ..."
-docker pull -q neo4j:5
-docker rm -f neo4j-lab 2>/dev/null || true
-docker run -d --name neo4j-lab \
+sudo docker pull -q neo4j:5
+sudo docker rm -f neo4j-lab 2>/dev/null || true
+sudo docker run -d --name neo4j-lab \
   -p 7474:7474 -p 7687:7687 \
   -e NEO4J_AUTH=neo4j/password123 \
   neo4j:5
@@ -101,7 +107,7 @@ ok "neo4j-lab started on ports 7474 (browser) and 7687 (bolt)"
 # ── 7. Wait for Cassandra ─────────────────────────────────────────────────────
 banner "Waiting for Cassandra to become ready (up to 90 s)"
 echo "  Polling cass-lab health" && i=0
-until docker exec cass-lab nodetool status 2>/dev/null | grep -q "^UN"; do
+until sudo docker exec cass-lab nodetool status 2>/dev/null | grep -q "^UN"; do
   sleep 5; i=$((i+5)); echo -n "."; [ $i -ge 90 ] && { echo; err "Cassandra did not start in 90 s"; break; }
 done
 echo
