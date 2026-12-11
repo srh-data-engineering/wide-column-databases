@@ -162,7 +162,7 @@ for display, mod in libs:
 # ── Docker daemon ─────────────────────────────────────────────────────────────
 print("\n  Docker:")
 try:
-    r = subprocess.run(["docker", "info"], capture_output=True, text=True, timeout=10)
+    r = subprocess.run(["sudo", "docker", "info"], capture_output=True, text=True, timeout=10)
     if r.returncode == 0:
         print(f"    {'daemon':<22} OK")
     else:
@@ -181,7 +181,7 @@ containers = [
 ]
 for name, port, label in containers:
     r = subprocess.run(
-        ["docker", "ps", "--filter", f"name=^{name}$", "--format", "{{.Status}}"],
+        ["sudo", "docker", "ps", "--filter", f"name=^{name}$", "--format", "{{.Status}}"],
         capture_output=True, text=True
     )
     status = r.stdout.strip()

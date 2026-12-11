@@ -1471,56 +1471,193 @@ OK
       <p>Build a real IoT sensor data pipeline using Redis for real-time caching, Cassandra for durable time-series storage, and Neo4j for a social graph.</p>
     </div>
 
-    <!-- Prerequisites -->
+    <!-- Docker Images — pull upfront -->
+    <div class="phase-card" style="border-left:4px solid #89b4fa;margin-bottom:1.5rem">
+      <div class="phase-header">
+        <div class="phase-num blue">📦</div>
+        <div>
+          <div class="phase-title">Docker Images — Pull Upfront (Recommended)</div>
+          <div class="phase-subtitle">~955 MB total · pull before class if on a slow or restricted network</div>
+        </div>
+      </div>
+      <p style="font-size:.88rem;color:#444;margin-bottom:.8rem">The setup script pulls these automatically, but downloading them in a lecture hall can be slow. If possible, run these commands on your VM before class:</p>
+      <div class="code-block">
+        <div class="cb-label">YOUR TERMINAL — pre-pull images (run once, before setup)</div>
+sudo docker pull redis:7          <span class="cm"># ~35 MB  — in-memory key-value store</span>
+sudo docker pull cassandra:4.1    <span class="cm"># ~350 MB — wide-column database</span>
+sudo docker pull neo4j:5          <span class="cm"># ~570 MB — graph database (browser included)</span>
+      </div>
+      <div class="compare-wrapper" style="margin-top:.8rem">
+        <table class="compare">
+          <thead><tr><th>Image</th><th>Approx. Size</th><th>Exposed Port(s)</th><th>Used in</th></tr></thead>
+          <tbody>
+            <tr><td><code>redis:7</code></td><td>~35 MB</td><td>6379</td><td>Part 1 — Key-Value Store</td></tr>
+            <tr><td><code>cassandra:4.1</code></td><td>~350 MB</td><td>9042</td><td>Part 2 — Wide-Column Store</td></tr>
+            <tr><td><code>neo4j:5</code></td><td>~570 MB</td><td>7474 (browser) · 7687 (Bolt)</td><td>Part 3 — Graph Database</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- One-Time Setup -->
     <div class="phase-card" style="border-left:4px solid var(--srh-orange)">
       <div class="phase-header">
         <div class="phase-num blue">📋</div>
         <div>
-          <div class="phase-title">One-Time Setup — Python Environment</div>
-          <div class="phase-subtitle">Run once per VM · ~5 minutes · installs Docker + Python libraries</div>
+          <div class="phase-title">One-Time Setup — Run the Setup Script</div>
+          <div class="phase-subtitle">Run once per VM · ~5–10 min · installs Docker + Python libraries + starts containers</div>
         </div>
       </div>
-      <p style="font-size:.88rem;color:#444;margin-bottom:.8rem">The setup script creates a Python virtual environment in <code>~/wide-column-lab/</code>, starts Redis, Cassandra, and Neo4j Docker containers, and writes all lab scripts as ready-to-run Python files.</p>
+
+      <p style="font-size:.88rem;color:#444;margin-bottom:.8rem">The setup script does everything: installs Docker, creates a Python virtual environment, starts all three containers, and writes all Python lab scripts to <code>~/wide-column-lab/</code>.</p>
+
       <div class="code-block">
-        <div class="cb-label">YOUR TERMINAL — One-time setup (run once per VM)</div>
-<span class="cm"># The script is in the lab materials folder. Run it once:</span>
+        <div class="cb-label">YOUR TERMINAL — Step 1: Run the setup script (once per VM)</div>
+<span class="cm"># Navigate to the folder where you cloned/downloaded the repo, then:</span>
 bash wide_column_setup.sh
+      </div>
 
-<span class="cm"># The script installs:</span>
-<span class="cm">#   docker.io, python3-venv, pip  (system packages via apt)</span>
-<span class="cm">#   redis, cassandra-driver, neo4j  (Python libraries via pip)</span>
-<span class="cm"># Starts containers: redis-lab (port 6379), cass-lab (port 9042), neo4j-lab (7474/7687)</span>
-<span class="cm"># Creates: ~/wide-column-lab/  with venv/ and all Python scripts</span>
+      <div class="callout info" style="margin:.8rem 0">
+        <strong>What to expect during setup:</strong>
+        <ol style="font-size:.87rem;margin:.4rem 0 0 1.2rem;line-height:1.9">
+          <li>You will be prompted for your <strong>sudo password</strong> — enter it once; it is cached for the rest of the script</li>
+          <li>System packages install (<code>python3-venv</code>, <code>curl</code>) — takes ~30 s</li>
+          <li>Docker installs via the official script — takes ~1–2 min on first run; skipped if already installed</li>
+          <li>Python venv created in <code>~/wide-column-lab/venv/</code> — takes ~20 s</li>
+          <li>Python libraries installed (<code>redis</code>, <code>cassandra-driver</code>, <code>neo4j</code>) — takes ~30 s</li>
+          <li>Docker containers start (Redis → Cassandra → Neo4j) — takes ~30 s to pull &amp; start</li>
+          <li>Script waits for Cassandra to accept CQL connections — this can take <strong>1–3 min</strong>, you will see dots: <code>............</code></li>
+          <li>All Python lab scripts are written to <code>~/wide-column-lab/</code></li>
+        </ol>
       </div>
-      <div class="term-grid" style="margin-top:.8rem">
-        <div class="term-card green">
-          <div class="term-tag">Redis</div>
-          <div class="term-name">redis_lab.py</div>
-          <p style="font-size:.82rem">Connects via <code>redis.Redis(host='localhost', port=6379)</code> (redis-py library). No manual <code>redis-cli</code> needed.</p>
-        </div>
-        <div class="term-card blue">
-          <div class="term-tag">Cassandra</div>
-          <div class="term-name">cassandra_lab.py</div>
-          <p style="font-size:.82rem">Connects via <code>cassandra.cluster.Cluster(['127.0.0.1'])</code>. No <code>cqlsh</code> prompt needed.</p>
-        </div>
-        <div class="term-card">
-          <div class="term-tag">Neo4j</div>
-          <div class="term-name">neo4j_lab.py</div>
-          <p style="font-size:.82rem">Connects via <code>neo4j.GraphDatabase.driver('bolt://localhost:7687')</code>. No browser login needed.</p>
-        </div>
+
+      <div class="expected-box">
+        <div class="eb-label">Expected output — setup completes successfully</div>
+  ✓ Sudo credentials cached
+  ✓ Python packages ready
+  ✓ Docker ready: Docker version 24.x.x, build ...
+  ✓ Folder: /home/student/wide-column-lab
+  ✓ venv ready at /home/student/wide-column-lab/venv/
+  ✓ redis installed  (5.0.x)
+  ✓ cassandra-driver installed  (3.29.x)
+  ✓ neo4j installed  (5.x.x)
+  ✓ redis-lab started on port 6379
+  ✓ cass-lab started on port 9042
+  ✓ neo4j-lab started on ports 7474 (browser) and 7687 (bolt)
+  ............
+  ✓ Cassandra CQL port 9042 is ready
+  ✓ All lab scripts written to ~/wide-column-lab/
       </div>
-      <div class="callout info" style="margin-top:.8rem">
-        <strong>🖥️ Running scripts — always from <code>~/wide-column-lab/</code>:</strong>
-        <div class="code-block" style="margin-top:.5rem">
-          <div class="cb-label">YOUR TERMINAL — running lab scripts</div>
+
+      <div class="code-block" style="margin-top:1rem">
+        <div class="cb-label">YOUR TERMINAL — Step 2: Navigate to the lab folder</div>
 cd ~/wide-column-lab
+      </div>
 
-bash lab.sh check_setup.py        <span class="cm"># verify environment + containers</span>
-bash lab.sh redis_lab.py          <span class="cm"># Part 1: Redis KV store</span>
-bash lab.sh cassandra_lab.py      <span class="cm"># Part 2: Cassandra time-series</span>
-bash lab.sh neo4j_lab.py          <span class="cm"># Part 3: Neo4j collaboration graph</span>
-bash lab.sh wide_column_lab.py    <span class="cm"># Full pipeline — all three databases</span>
+      <div class="code-block" style="margin-top:.6rem">
+        <div class="cb-label">YOUR TERMINAL — Step 3: Verify everything is ready</div>
+bash lab.sh check_setup.py
+      </div>
+
+      <div class="expected-box">
+        <div class="eb-label">Expected output — check_setup.py (all green)</div>
+============================================================
+Wide-Column Lab — Pre-flight Check
+============================================================
+
+Python: 3.10.x ...
+
+  Python libraries:
+    redis                  OK  (v5.0.x)
+    cassandra-driver       OK  (v3.29.x)
+    neo4j                  OK  (v5.x.x)
+
+  Docker:
+    daemon                 OK
+
+  Containers:
+    redis-lab      :6379  Redis        Up X minutes
+    cass-lab       :9042  Cassandra    Up X minutes
+    neo4j-lab      :7687  Neo4j        Up X minutes
+
+  Connectivity:
+    Redis                  OK  (PONG received)
+    Cassandra              OK  (system.local reachable)
+    Neo4j                  OK  (bolt reachable)
+
+============================================================
+All checks passed — ready for the lab!
+============================================================
+      </div>
+
+      <div class="callout info" style="margin-top:1rem">
+        <strong>🖥️ Two ways to run any script:</strong>
+        <div class="code-block" style="margin-top:.5rem">
+          <div class="cb-label">Option A — via lab.sh helper (recommended, activates venv automatically)</div>
+cd ~/wide-column-lab
+bash lab.sh check_setup.py
+bash lab.sh redis_lab.py
+bash lab.sh cassandra_lab.py
+bash lab.sh neo4j_lab.py
+bash lab.sh wide_column_lab.py     <span class="cm"># full pipeline — all three databases</span>
         </div>
+        <div class="code-block" style="margin-top:.5rem">
+          <div class="cb-label">Option B — activate venv manually, then run with python3</div>
+cd ~/wide-column-lab
+source venv/bin/activate           <span class="cm"># activate once per terminal session</span>
+python3 check_setup.py
+python3 redis_lab.py
+python3 cassandra_lab.py
+python3 neo4j_lab.py
+        </div>
+      </div>
+    </div>
+
+    <!-- Neo4j Browser GUI access -->
+    <div class="phase-card" style="border-left:4px solid #f9e2af">
+      <div class="phase-header">
+        <div class="phase-num" style="background:#f9e2af;color:#333">🌐</div>
+        <div>
+          <div class="phase-title">Neo4j Browser — Visual Graph Explorer (Optional)</div>
+          <div class="phase-subtitle">Access from your Mac/Windows host browser — no installation needed</div>
+        </div>
+      </div>
+      <p style="font-size:.88rem;color:#444;margin-bottom:.8rem">Neo4j ships with a built-in web UI (Neo4j Browser) for visualising graphs. The container already exposes port <strong>7474</strong>. You can open it from the browser on your Mac or Windows laptop — but you need to tell VirtualBox or UTM to forward that port from the VM to your laptop first.</p>
+
+      <div class="compare-wrapper" style="margin-bottom:.8rem">
+        <table class="compare">
+          <thead><tr><th>VM Software</th><th>How to set up port forwarding</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><strong>VirtualBox</strong></td>
+              <td>VM Settings → Network → Adapter 1 → Advanced → <strong>Port Forwarding</strong><br>
+              Add two rules:<br>
+              • Name: <code>neo4j-http</code> · Host Port: <code>7474</code> · Guest Port: <code>7474</code><br>
+              • Name: <code>neo4j-bolt</code> · Host Port: <code>7687</code> · Guest Port: <code>7687</code><br>
+              No VM restart needed — works immediately.</td>
+            </tr>
+            <tr>
+              <td><strong>UTM (macOS)</strong></td>
+              <td>VM Settings → Network → Port Forward (+ button)<br>
+              Add two rules:<br>
+              • Protocol: TCP · Host Port: <code>7474</code> · Guest Port: <code>7474</code><br>
+              • Protocol: TCP · Host Port: <code>7687</code> · Guest Port: <code>7687</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="cb-label">Then open in your Mac/Windows browser</div>
+http://localhost:7474
+
+<span class="cm"># Login credentials:</span>
+<span class="cm">#   Username: neo4j</span>
+<span class="cm">#   Password: password123</span>
+      </div>
+
+      <div class="callout tip" style="margin-top:.6rem">
+        <strong>Tip:</strong> After running <code>bash lab.sh neo4j_lab.py</code>, paste any Cypher query from Part 3 into the Neo4j Browser query bar and hit the play button to see the graph visualised as nodes and edges.
       </div>
     </div>
 
@@ -1543,39 +1680,56 @@ bash lab.sh wide_column_lab.py    <span class="cm"># Full pipeline — all three
       <p>You are a data engineer at a smart city startup. Your system receives temperature and humidity readings from sensors distributed across Heidelberg. You need to: (1) cache the latest reading per sensor in Redis for a live dashboard, (2) store the full history in Cassandra for analytics, and (3) model the city's researcher collaboration network in Neo4j.</p>
     </div>
 
-    <div class="compare-wrapper" style="margin-bottom:1.5rem">
-      <table class="compare">
-        <thead><tr><th>Part</th><th>Tool</th><th>Objective</th><th>Est. Time</th></tr></thead>
-        <tbody>
-          <tr><td><strong>Part 1</strong></td><td>Redis (Docker)</td><td>Cache latest sensor readings; implement TTL-based expiry</td><td>20 min</td></tr>
-          <tr><td><strong>Part 2</strong></td><td>Cassandra (Docker)</td><td>Design a time-series table; insert &amp; query sensor history</td><td>30 min</td></tr>
-          <tr><td><strong>Part 3</strong></td><td>Neo4j (Docker)</td><td>Build researcher collaboration graph; Cypher traversals</td><td>25 min</td></tr>
-          <tr><td><strong>Part 4</strong></td><td>Schema Design</td><td>Redesign a bad schema into an efficient Cassandra partition model</td><td>15 min</td></tr>
-        </tbody>
-      </table>
-    </div>
-
     <!-- PART 1: REDIS -->
     <div class="phase-divider" id="lab-redis">Part 1 — Redis: Real-Time Sensor Cache</div>
 
-    <div class="callout info" style="margin-bottom:1rem">
-      <strong>🖥️ Where to execute Part 1:</strong> Open a terminal and run <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh redis_lab.py</code>. The script connects to the Redis container automatically via Python (redis-py) and runs all sensor caching operations, printing the results. The commands below show the equivalent Redis operations the script performs.
+    <div class="callout tip" style="margin-bottom:1rem">
+      <strong>▶ Run:</strong> <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh redis_lab.py</code>
+      <span style="margin-left:.5rem;font-size:.87rem;color:#555">— connects to Redis on localhost:6379, runs all operations, prints results.</span>
     </div>
 
     <div class="phase-card">
       <div class="phase-header">
-        <div class="phase-num blue">1</div>
+        <div class="phase-num blue">▶</div>
         <div>
-          <div class="phase-title">Run the Redis Lab Script</div>
-          <div class="phase-subtitle">Python connects to Redis container via redis-py library</div>
+          <div class="phase-title">Run &amp; Expected Output</div>
+          <div class="phase-subtitle">bash lab.sh redis_lab.py · takes ~5 seconds</div>
         </div>
       </div>
-      <ol class="phase-steps">
-        <li><strong>Open a terminal</strong> and navigate to the lab folder: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">cd ~/wide-column-lab</code></li>
-        <li>Run the Redis lab script: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">bash lab.sh redis_lab.py</code> — the script activates the venv and connects to the Redis container automatically</li>
-        <li>Verify the script prints <strong>PONG</strong> from the connection test, then proceeds with sensor data operations</li>
-        <li>All Redis operations in steps 2 and 3 below are performed by the script — the code blocks show the operations for reference</li>
-      </ol>
+      <div class="expected-box">
+        <div class="eb-label">Expected output — redis_lab.py</div>
+==============================================================
+Redis Lab — Smart City Sensor Cache
+Lecture 12: Key-Value Stores · Redis Data Structures
+==============================================================
+
+[OK] Connected to Redis on localhost:6379
+
+--- A. HSET: Store latest sensor reading (Hash data type) ---
+  HGETALL sensor:HD-001:latest →
+    location     = Marktplatz
+    temp_c       = 22.5
+    humidity     = 65
+    timestamp    = 2024-10-01T14:30:00Z
+
+  HGET sensor:HD-001:latest temp_c → 22.5 °C
+
+--- B. EXPIRE: Cache invalidation with TTL ---
+  TTL sensor:HD-001:latest → ~300 s  (expires in 5 minutes)
+
+--- C. ZADD / ZREVRANGE: Temperature leaderboard ---
+  Top sensors by temperature:
+    1. HD-003  24.1 °C  (Heidelberger Schloss)
+    2. HD-001  22.5 °C  (Marktplatz)
+    3. HD-002  21.0 °C  (Bismarckplatz)
+
+--- D. INCR: Atomic alert counter ---
+  Alerts for HD-001: 2  (incremented twice atomically)
+
+==============================================================
+Redis Lab complete!
+==============================================================
+      </div>
     </div>
 
     <div class="phase-card">
@@ -1653,24 +1807,49 @@ bash lab.sh wide_column_lab.py    <span class="cm"># Full pipeline — all three
     <!-- PART 2: CASSANDRA -->
     <div class="phase-divider" id="lab-cassandra">Part 2 — Cassandra: Time-Series Sensor History</div>
 
-    <div class="callout info" style="margin-bottom:1rem">
-      <strong>🖥️ Where to execute Part 2:</strong> Open a terminal and run <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh cassandra_lab.py</code>. The script connects to Cassandra via Python (cassandra-driver), creates the keyspace and table, inserts data, and runs the queries automatically. No <code>cqlsh</code> prompt needed. The CQL blocks below show the operations being performed.
+    <div class="callout tip" style="margin-bottom:1rem">
+      <strong>▶ Run:</strong> <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh cassandra_lab.py</code>
+      <span style="margin-left:.5rem;font-size:.87rem;color:#555">— creates keyspace + table, inserts data, runs queries. No cqlsh needed.</span>
     </div>
 
     <div class="phase-card">
       <div class="phase-header">
-        <div class="phase-num blue">1</div>
+        <div class="phase-num blue">▶</div>
         <div>
-          <div class="phase-title">Run the Cassandra Lab Script</div>
-          <div class="phase-subtitle">Python connects to Cassandra container via cassandra-driver</div>
+          <div class="phase-title">Run &amp; Expected Output</div>
+          <div class="phase-subtitle">bash lab.sh cassandra_lab.py · takes ~20 seconds</div>
         </div>
       </div>
-      <ol class="phase-steps">
-        <li><strong>Open a terminal</strong> and navigate to the lab folder: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">cd ~/wide-column-lab</code></li>
-        <li>Run: <code style="background:#f1f3f5;padding:.1rem .4rem;border-radius:4px">bash lab.sh cassandra_lab.py</code> — wait for Cassandra to be ready (~30–40 s); the script retries automatically</li>
-        <li>The script creates the <code>smart_city</code> keyspace, the <code>sensor_readings</code> table, inserts data, and runs queries — results are printed to the terminal</li>
-        <li>The CQL code in step 2 below shows the exact queries the script executes</li>
-      </ol>
+      <div class="expected-box">
+        <div class="eb-label">Expected output — cassandra_lab.py</div>
+==============================================================
+Cassandra Lab — Smart City Time-Series Store
+Lecture 12: Wide-Column Databases · CQL
+==============================================================
+
+[OK] Connected to Cassandra on localhost:9042
+
+--- Keyspace &amp; Table ---
+  ✓ Keyspace  smart_city  created  (SimpleStrategy, RF=1)
+  ✓ Table  sensor_readings  created
+        PRIMARY KEY ((sensor_id, date), reading_time DESC)
+
+--- INSERT: Sensor readings ---
+  ✓ 6 readings inserted for HD-001, HD-002, HD-003
+
+--- SELECT: Latest readings for HD-001 ---
+  HD-001  2024-10-01T14:30:30+0000  Marktplatz  22.8°C  64%
+  HD-001  2024-10-01T14:30:00+0000  Marktplatz  22.5°C  65%
+
+--- SELECT: All sensors on 2024-10-01 ordered by temp ---
+  HD-003  Heidelberger Schloss  24.1°C
+  HD-001  Marktplatz            22.5°C
+  HD-002  Bismarckplatz         21.0°C
+
+==============================================================
+Cassandra Lab complete!
+==============================================================
+      </div>
     </div>
 
     <div class="phase-card">
@@ -1810,8 +1989,9 @@ bash lab.sh wide_column_lab.py    <span class="cm"># Full pipeline — all three
     <!-- PART 3: NEO4J LAB -->
     <div class="phase-divider" id="lab-neo4j">Part 3 — Neo4j: Researcher Collaboration Graph</div>
 
-    <div class="callout info" style="margin-bottom:1rem">
-      <strong>🖥️ Where to execute Part 3:</strong> Open a terminal and run <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh neo4j_lab.py</code>. The script connects to the Neo4j container via Python (neo4j Bolt driver), creates the researcher collaboration graph, and runs all Cypher queries automatically. Results are printed to the terminal. The Cypher blocks below show the operations for study.
+    <div class="callout tip" style="margin-bottom:1rem">
+      <strong>▶ Run:</strong> <code>cd ~/wide-column-lab &amp;&amp; bash lab.sh neo4j_lab.py</code>
+      <span style="margin-left:.5rem;font-size:.87rem;color:#555">— creates the researcher graph, runs Cypher traversals, prints results. Visualise in Neo4j Browser at <a href="http://localhost:7474" style="color:var(--srh-orange)">localhost:7474</a>.</span>
     </div>
 
     <div class="phase-card">
